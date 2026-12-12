@@ -42,6 +42,7 @@ async function uebungLoesen(p) {
     if (!(n > gesehen)) continue;
     gesehen = n;
     const t = await p.textContent('#uebung-hinweis');
+    if (process.env.LOG) console.log('  Übung:', t.replace('🎯 Übung: Treffen Sie die Zielscheibe! ', ''), await p.evaluate(() => [document.getElementById('winkel').value, document.getElementById('kraft').value].join('/')));
     await p.evaluate((t) => {
       const k = document.getElementById('kraft'), w = document.getElementById('winkel');
       let dk = 0;
@@ -49,7 +50,7 @@ async function uebungLoesen(p) {
       const links = t.includes('ist links'), rechts = t.includes('ist rechts');
       let wv = Number(w.value);
       if ((links && wv > 38) || (rechts && wv < 38)) wv = 76 - wv;
-      if (t.includes('Berg')) wv = wv < 38 ? wv + 5 : wv - 5;
+      if (t.includes('Berg')) wv = wv < 38 ? Math.min(34, wv + 5) : Math.max(42, wv - 5);
       w.value = wv; k.value = Number(k.value) + dk;
       k.dispatchEvent(new Event('input')); w.dispatchEvent(new Event('input'));
     }, t);
@@ -69,7 +70,7 @@ async function seite(opts, url) {
   await p.goto(BASIS + url);
   return p;
 }
-const h = await seite({ ...devices['Pixel 7'] }, '/arena/?klasse=test');
+const h = await seite({ ...devices['Pixel 7'] }, '/abschluss/?klasse=test');
 pruefe(await h.isVisible('#test-hinweis') && !(await h.isVisible('#klassenwahl')), 'Testhinweis statt Klassenwahl');
 await h.screenshot({ path: `${BILDER}/1_anmeldung.png` });
 await h.fill('#feld-vorname', 'Sven');
@@ -94,7 +95,7 @@ await h.waitForSelector('#lobby:not([hidden])', { timeout: 45000 });
 await h.setViewportSize({ width: 412, height: 915 });
 await h.screenshot({ path: `${BILDER}/4_lobby_danach.png` });
 pruefe((await h.textContent('#lobby-text')).length > 0, 'Lobby-Text: ' + (await h.textContent('#lobby-text')));
-const b = await seite({ viewport: { width: 1280, height: 720 } }, '/arena/beamer.html?klasse=test');
+const b = await seite({ viewport: { width: 1280, height: 720 } }, '/abschluss/beamer.html?klasse=test');
 await b.waitForSelector('.ab-liste li');
 await b.screenshot({ path: `${BILDER}/5_beamer.png` });
 pruefe((await b.textContent('.ab-liste')).includes('Bot '), 'Beamer zeigt die Bots');

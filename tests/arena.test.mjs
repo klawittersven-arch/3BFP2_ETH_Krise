@@ -4,7 +4,7 @@
 import { register } from 'node:module';
 register('./cf-stub.mjs', import.meta.url);
 const A = await import('../worker/src/arena.js');
-const { NetzSpiel } = await import('../docs/arena/js/spiel/netzspiel.js');
+const { NetzSpiel } = await import('../docs/abschluss/js/spiel/netzspiel.js');
 
 let ok = 0, fehler = 0;
 function pruefe(bed, text) {

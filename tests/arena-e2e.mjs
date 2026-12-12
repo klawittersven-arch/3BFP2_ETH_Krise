@@ -49,6 +49,7 @@ async function uebungLoesen(p) {
     if (!(n > gesehen)) continue;
     gesehen = n;
     const t = await p.textContent('#uebung-hinweis');
+    if (process.env.LOG) console.log('  Übung:', t.replace('🎯 Übung: Treffen Sie die Zielscheibe! ', ''), await p.evaluate(() => [document.getElementById('winkel').value, document.getElementById('kraft').value].join('/')));
     await p.evaluate((t) => {
       const k = document.getElementById('kraft'), w = document.getElementById('winkel');
       let dk = 0;
@@ -56,7 +57,7 @@ async function uebungLoesen(p) {
       const links = t.includes('ist links'), rechts = t.includes('ist rechts');
       let wv = Number(w.value);
       if ((links && wv > 38) || (rechts && wv < 38)) wv = 76 - wv;
-      if (t.includes('Berg')) wv = wv < 38 ? wv + 5 : wv - 5;
+      if (t.includes('Berg')) wv = wv < 38 ? Math.min(34, wv + 5) : Math.max(42, wv - 5);
       w.value = wv; k.value = Number(k.value) + dk;
       k.dispatchEvent(new Event('input')); w.dispatchEvent(new Event('input'));
     }, t);
@@ -79,9 +80,9 @@ async function seite(opts, url) {
 }
 const handy = { ...devices['Pixel 7'] };
 
-const beamer = await seite({ viewport: { width: 1280, height: 720 } }, '/arena/beamer.html?klasse=2');
+const beamer = await seite({ viewport: { width: 1280, height: 720 } }, '/abschluss/beamer.html?klasse=2');
 await beamer.waitForSelector('.ab-qr svg');
-pruefe((await beamer.textContent('.ab-url')).includes('/arena/?klasse=2'), 'Beamer zeigt Handy-Adresse');
+pruefe((await beamer.textContent('.ab-url')).includes('/abschluss/?klasse=2'), 'Beamer zeigt Handy-Adresse');
 await beamer.screenshot({ path: `${BILDER}/1_beamer_leer.png` });
 
 const LSG = ['–', 'K', '–', 'V', 'K', '–', '–', 'D', 'G', 'D'];
@@ -91,7 +92,7 @@ async function tippeCode(p, code) {
 }
 
 // Handy 1: Lena (Klasse über QR vorbelegt)
-const h1 = await seite(handy, '/arena/?klasse=2');
+const h1 = await seite(handy, '/abschluss/?klasse=2');
 await h1.fill('#feld-vorname', 'lena');
 await h1.click('#anmelde-form button[type=submit]');
 await h1.waitForSelector('#schloss:not([hidden])');
@@ -123,7 +124,7 @@ pruefe((await h1.textContent('#lobby-text')).includes('zweite Person'), 'Lena wa
 await h1.screenshot({ path: `${BILDER}/4_handy_lobby_allein.png` });
 
 // Handy 2: Tom wählt die Klasse selbst
-const h2 = await seite(handy, '/arena/');
+const h2 = await seite(handy, '/abschluss/');
 await h2.fill('#feld-vorname', 'Tom');
 await h2.click('#anmelde-form button[type=submit]');
 pruefe((await h2.textContent('#anmelde-fehler')).includes('Klasse'), 'ohne Klasse → Hinweis');
@@ -139,7 +140,7 @@ await beamer.waitForFunction(() => document.querySelector('#ab-countdown').textC
 await beamer.screenshot({ path: `${BILDER}/6_beamer_countdown.png` });
 
 // Handy 3: zweite „Lena“ → Namensfrage
-const h3 = await seite(handy, '/arena/?klasse=2');
+const h3 = await seite(handy, '/abschluss/?klasse=2');
 await h3.fill('#feld-vorname', 'Lena');
 await h3.click('#anmelde-form button[type=submit]');
 await h3.waitForFunction(() => document.querySelector('#anmelde-fehler').textContent.includes('schon angemeldet'));
@@ -166,7 +167,7 @@ await beamer.screenshot({ path: `${BILDER}/10_beamer_spiel.png` });
 await tippeCode(h3, LSG);
 await uebungLoesen(h3);
 await h3.waitForSelector('#lobby:not([hidden])');
-pruefe((await h3.textContent('#lobby-text')).includes('zweite Person'), 'Nachzüglerin wartet');
+pruefe(/zweite Person|Gleich startet/.test(await h3.textContent('#lobby-text')) && !(await h3.isVisible('#spielansicht')), 'Nachzüglerin wartet (steigt nicht in die laufende Runde ein)');
 
 // Ende der Runde
 await h1.waitForSelector('#lobby:not([hidden])', { timeout: 40000 });

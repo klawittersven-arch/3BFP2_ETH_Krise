@@ -12,7 +12,7 @@
  * Computergegner „CPU“ (gesteuert vom eigenen Handy, erscheint nicht in der Bestenliste).
  *
  * Testversion (klasse=test): eigene Arena mit Computergegnern („Bot …“). Eine Person reicht für eine Runde; die Maps werden
- * mit Bots auf 4 aufgefüllt. Die Bots steuert das Handy der ersten echten Person der Map („Lenker“, docs/arena/js/bots.js). */
+ * mit Bots auf 4 aufgefüllt. Die Bots steuert das Handy der ersten echten Person der Map („Lenker“, docs/abschluss/js/bots.js). */
 import { DurableObject } from 'cloudflare:workers';
 
 const TAKT_MS = 50;              // 20 Takte pro Sekunde

@@ -1,5 +1,5 @@
 // Krisen-Arena · Beamer: QR-Code, Bestenliste nach Siegen, ⛔ keine Medaille, Entfernen, „Spiel beenden“ → Siegerehrung.
-// Kein Kennwort (die SuS bekommen den Beamer-Link nicht). Eine Arena je Klasse und Tag: /arena/beamer?klasse=1 bzw. 2
+// Kein Kennwort (die SuS bekommen den Beamer-Link nicht). Eine Arena je Klasse und Tag: /abschluss/beamer?klasse=1 bzw. 2
 
 import { verbinde } from './verbindung.js';
 import { qrcode } from './vendor/qrcode.mjs';
@@ -25,7 +25,7 @@ const el = (tag, klasse, text) => {
 };
 
 function handyUrl() {
-  return `${location.origin}/arena/?klasse=${KLASSE}`;
+  return `${location.origin}/abschluss/?klasse=${KLASSE}`;
 }
 
 // --- Klassenwahl --------------------------------------------------------------------

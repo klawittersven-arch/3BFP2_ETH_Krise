@@ -40,12 +40,14 @@ Gespeichert werden nur eine Zufalls-Geräte-ID, der Vorname (ggf. mit Anfangsbuc
 
 ## Krisen-Arena (Handy-Spiel zum AB „Krise erkennen“)
 
+Adresse bewusst neutral: **/abschluss/** (alte Adressen /arena/… leiten weiter).
+
 Spiel nach **Cannonhill** (Spielkern kopiert aus KBS-Cannonhill), stark vereinfacht. Ersetzt das Quiz „Krise erkennen“ als Abschluss des AB.
 **Überraschung:** AB, PPT, Handy (bis zum Code-Schloss) und Beamer (bis jemand das Schloss geöffnet hat) sehen aus wie ein normales Abschlussquiz.
 
-- **Handy:** https://eth-krise.klawittersven.workers.dev/arena/ (QR-Code auf dem AB; Klasse wird am Handy gewählt)
-- **Beamer 3BFP2/1:** https://eth-krise.klawittersven.workers.dev/arena/beamer?klasse=1
-- **Beamer 3BFP2/2:** https://eth-krise.klawittersven.workers.dev/arena/beamer?klasse=2
+- **Handy:** https://eth-krise.klawittersven.workers.dev/abschluss/ (QR-Code auf dem AB; Klasse wird am Handy gewählt)
+- **Beamer 3BFP2/1:** https://eth-krise.klawittersven.workers.dev/abschluss/beamer?klasse=1
+- **Beamer 3BFP2/2:** https://eth-krise.klawittersven.workers.dev/abschluss/beamer?klasse=2
 
 Ablauf:
 1. Vorname (bei gleichem Vornamen + Anfangsbuchstabe des Nachnamens) und Klasse – kein Raumcode, eine Arena je Klasse und Tag.
@@ -65,9 +67,9 @@ Ablauf:
 Gespeichert werden nur Vorname, Siege und ob das Schloss offen ist – nach 16 Stunden wird alles gelöscht.
 
 **Testversion mit Computergegnern** (für die Lehrkraft, eigene Arena, zählt nicht in den Klassenlisten):
-Handy https://eth-krise.klawittersven.workers.dev/arena/?klasse=test · Beamer https://eth-krise.klawittersven.workers.dev/arena/beamer?klasse=test.
+Handy https://eth-krise.klawittersven.workers.dev/abschluss/?klasse=test · Beamer https://eth-krise.klawittersven.workers.dev/abschluss/beamer?klasse=test.
 Ablauf wie bei den SuS (Anmeldung, Code-Schloss, Lobby, Runden); eine Person reicht, die Map wird mit Bots („Bot Ada“ …) auf 4 aufgefüllt.
-Die Bots steuert das Handy der Person (`docs/arena/js/bots.js`): grob zielen, nach jedem Einschlag nachbessern.
+Die Bots steuert das Handy der Person (`docs/abschluss/js/bots.js`): grob zielen, nach jedem Einschlag nachbessern.
 Ist die Person zerstört, endet die Runde gleich (Sieg für den Bot mit der meisten Energie). „🔄 Test von vorn“ in der Lobby: neue Anmeldung, Schloss wieder zu.
 
 ## Aufbau
@@ -81,12 +83,13 @@ Ist die Person zerstört, endet die Runde gleich (Sieg für den Bot mit der meis
 | `docs/config.js` | Adressen und Namensfilter |
 | `worker/src/index.js` | Cloudflare-Worker mit Durable Object `EthRaum` (eine Liste je Klasse, Quiz und Tag) |
 | `tests/eth.test.mjs` | Prüfungen: `node tests/eth.test.mjs` |
-| `docs/arena/` | Krisen-Arena: Handy (`index.html`, `js/arena-handy.js`), Beamer (`beamer.html`, `js/arena-beamer.js`), Spielkern `js/spiel/` und Grafiken `img/` aus KBS-Cannonhill |
+| `docs/abschluss/` | Krisen-Arena: Handy (`index.html`, `js/arena-handy.js`), Beamer (`beamer.html`, `js/arena-beamer.js`), Spielkern `js/spiel/` und Grafiken `img/` aus KBS-Cannonhill |
 | `worker/src/arena.js` | Durable Object `ArenaRaum`: Schloss, Lobby, Maps, Takt (20/s), Siege |
 | `tests/arena.test.mjs` | Simulation mit Bot-Handys und echtem Spielkern: `node tests/arena.test.mjs` |
 | `tests/arena-e2e.mjs` | Browser-Test mit Playwright (Handys + Beamer) |
-| `docs/arena/js/bots.js` | Computergegner (Testversion „normal“, CPU „leicht“) |
-| `docs/arena/js/uebung.js` | Übung mit Zielscheibe (nur auf dem Handy) |
+| `docs/arena/` | Weiterleitung alter Adressen (/arena/ → /abschluss/) |
+| `docs/abschluss/js/bots.js` | Computergegner (Testversion „normal“, CPU „leicht“) |
+| `docs/abschluss/js/uebung.js` | Übung mit Zielscheibe (nur auf dem Handy) |
 | `tests/arena-testmodus.test.mjs`, `tests/arena-testmodus-e2e.mjs` | Tests der Testversion |
 
 ## Einmalig einrichten (Cloudflare)
@@ -100,6 +103,6 @@ Aufbau wie die Reanimations-Stunde im Projekt `kb3-notfall`, aber als eigenes Pr
 ## Danksagung (Krisen-Arena)
 
 - **Dirk Plate** – Cannonhill (Programmierung), **Heiko Plate** – Sound und Musik. Spiellogik und Grafiken
-  (`docs/arena/img/`) stammen aus dem Original und werden mit Erlaubnis verwendet (übernommen aus KBS-Cannonhill).
+  (`docs/abschluss/img/`) stammen aus dem Original und werden mit Erlaubnis verwendet (übernommen aus KBS-Cannonhill).
 - **univrsal** – SDL2-Portierung [cannonhill-sdl](https://github.com/univrsal/cannonhill-sdl).
-- **Kazuhiko Arase** – [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, siehe `docs/arena/js/vendor/`).
+- **Kazuhiko Arase** – [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, siehe `docs/abschluss/js/vendor/`).
