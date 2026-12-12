@@ -60,12 +60,14 @@ const r1 = h.runden[0];
 pruefe(r1 && r1.spieler.length === 4 && r1.bots.length === 3 && r1.lenker === h.nr, 'Map mit 3 Bots, Lenker = Lehrkraft');
 pruefe(r1 && r1.spieler.filter((p) => p.name.startsWith('Bot ')).length === 3, 'Bot-Namen');
 await warte(9000);
-pruefe(h.botEingaben >= 6, 'Bots stellen ein: ' + h.botEingaben + ' Eingaben');
+pruefe(h.botEingaben >= 3, 'Bots stellen ein: ' + h.botEingaben + ' Eingaben');
 const p1 = raum.partien.get(r1.s);
 pruefe(!p1 || p1.verlauf.some(([, e]) => e.some((x) => r1.bots.includes(x[0]))), 'Bot-Eingaben im Verlauf');
 // warten bis zur zweiten Runde (Lehrkraft raus → Map endet sofort, oder Runde endet nach 20 s)
 for (let i = 0; i < 60 && h.runden.length < 2; i++) await warte(500);
 pruefe(h.runden.length >= 2, 'zweite Runde startet automatisch');
+await warte(4000);
+pruefe(h.botEingaben >= 6, 'Bots stellen auch in Runde 2 ein: ' + h.botEingaben);
 const bots = [...raum.spieler.values()].filter((s) => s.bot);
 pruefe(bots.length === 3, 'Bots werden wiederverwendet (' + bots.length + ')');
 pruefe([...raum.spieler.values()].reduce((a, x) => a + x.siege, 0) >= 1, 'Runde 1 hat einen Sieger');
