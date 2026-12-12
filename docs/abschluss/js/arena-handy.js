@@ -253,7 +253,7 @@ function zeigeLobby() {
   const andere = Math.max(0, i.lobby - 1);
   const zeilen = [];
   if (z.letzteRunde) zeilen.push(z.letzteRunde);
-  if (z.countdownZiel !== null) zeilen.push('Gleich startet eine Runde!');
+  if (z.countdownZiel !== null) zeilen.push(TEST || i.lobby >= 4 ? 'Gleich startet eine Runde!' : `Gleich startet eine Runde! Mit Ihnen warten ${i.lobby} Personen – vielleicht kommen noch mehr dazu.`);
   else if (TEST) zeilen.push('Gleich geht es gegen die Computergegner weiter.');
   else if (andere === 0 && z.cpuZiel !== null) {
     const s = Math.max(1, Math.ceil((z.cpuZiel - performance.now()) / 1000));

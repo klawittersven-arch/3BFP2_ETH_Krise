@@ -56,8 +56,8 @@ Ablauf:
    (Liste `SCHLOSS` in `worker/src/arena.js`).
 3. **Übung:** Nach dem Schloss kommt „Überraschung! Es gibt heute kein Abschlussquiz! Stattdessen … Artillerie-Spiel …“ und eine Übung ohne Zeitlimit: eine große Zielscheibe treffen
    (steht wie ein Gegner auf der Karte, schießt nicht zurück; Tipps wie „zu kurz – mehr Kraft“). Erst nach dem Treffer geht es in die Lobby.
-4. **Lobby:** Sobald 2 oder mehr warten, startet nach 5 Sekunden eine Runde – bis zu 4 Panzer je Map, mehrere Maps gleichzeitig.
-   Wer gerade spielt, steigt nicht in laufende Runden ein. Wer **15 Sekunden allein** wartet, spielt gegen den einfachen Computergegner **„CPU“**
+4. **Lobby:** Sobald 2 warten, wird noch 15 Sekunden auf eine 3. und 4. Person gewartet (sind 4 da, nur noch 5 Sekunden) – bis zu 4 Panzer je Map, mehrere Maps gleichzeitig.
+   Wer gerade spielt, steigt nicht in laufende Runden ein. Wer **30 Sekunden allein** wartet, spielt gegen den einfachen Computergegner **„CPU“**
    (vom eigenen Handy gesteuert, nicht in der Bestenliste).
 5. **Runde:** 60 Sekunden, nur Raketen, kein Wind, kein Wetter, alle 3 Sekunden wird automatisch gefeuert; ab 50 Sekunden Geschossregen.
    Wer zerstört wird, kommt zurück in die Lobby; der Letzte (bzw. wer nach 60 s die meiste Energie hat) bekommt **+1 Sieg** und kommt danach auch zurück.

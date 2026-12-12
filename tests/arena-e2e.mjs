@@ -10,6 +10,7 @@ const A = await import('../worker/src/arena.js');
 A.OPTIONEN.ende = 16;
 A.OPTIONEN.suddenDeath = 10;
 A.ZEITEN.cpuWartenMs = 600000; // CPU hier nicht testen (dafür arena.test.mjs)
+A.ZEITEN.sammelnMs = 5000;      // Sammelzeit verkürzt (15 s → 5 s); die echte Zeit prüft arena.test.mjs
 const BASIS = process.env.BASIS || 'http://localhost:8787';
 const BILDER = process.env.BILDER || '/tmp/arena-e2e';
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));

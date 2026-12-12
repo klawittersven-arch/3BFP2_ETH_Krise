@@ -45,6 +45,7 @@ for (let n = 2; n <= 60; n++) pruefe(groessen(n).every((g) => g >= 2 && g <= 4) 
 // --- Simulation ----------------------------------------------------------------------
 A.OPTIONEN.ende = 14;       // verkürzt für den Test (echt: 60 s)
 A.OPTIONEN.suddenDeath = 8;
+A.ZEITEN.sammelnMs = 5000;  // im ersten Teil verkürzt; die echten 15 s werden weiter unten geprüft
 
 function fakeCtx() {
   const store = new Map();
@@ -239,16 +240,37 @@ pruefe(raum2.spieler.size === raum.spieler.size && raum2.spieler.get(bots[1].id)
 tafel.sende({ typ: 'leeren' });
 pruefe(raum.spieler.size === 0 && bots[2].client.inbox.some((n) => n.typ === 'entfernt' && n.geleert), 'Liste leeren');
 
-// Allein in der Lobby → nach 15 s Runde gegen „CPU“
+// Ab 2 Wartenden: 15 s auf weitere warten; mit 4 nur noch 5 s
+A.ZEITEN.sammelnMs = 15000;
+const sammler = [bot('Ole', ''), bot('Pia', '')];
+for (const b of sammler) { b.client.sende({ typ: 'schloss', code: LSG }); b.client.sende({ typ: 'tutorial' }); }
+await warte(300);
+pruefe(raum.countdownBis - Date.now() > 13500 && raum.countdownBis - Date.now() <= 15000, '2 in der Lobby → 15 s sammeln: ' + (raum.countdownBis - Date.now()));
+pruefe(sammler[0].zustand.startInMs > 13000 && sammler[0].zustand.lobby === 2, 'Handy sieht 15-s-Countdown und 2 Wartende');
+await warte(3000);
+const dazu = [bot('Ria', ''), bot('Sam', '')];
+dazu[0].client.sende({ typ: 'schloss', code: LSG }); dazu[0].client.sende({ typ: 'tutorial' });
+await warte(300);
+pruefe(raum.countdownBis - Date.now() > 10000 && sammler[0].zustand.lobby === 3, '3. Person kommt dazu, Countdown läuft weiter: ' + (raum.countdownBis - Date.now()));
+dazu[1].client.sende({ typ: 'schloss', code: LSG }); dazu[1].client.sende({ typ: 'tutorial' });
+await warte(300);
+pruefe(raum.countdownBis - Date.now() <= 5000 && raum.countdownBis - Date.now() > 4000, '4 da → nur noch 5 s: ' + (raum.countdownBis - Date.now()));
+pruefe(sammler[1].zustand.startInMs <= 5000, 'Handys bekommen den kürzeren Countdown');
+await warte(5000);
+const vierer = [...raum.partien.values()].find((p) => p.mitglieder.length === 4);
+pruefe(vierer && [...sammler, ...dazu].every((b) => vierer.mitglieder.includes(b.id)), 'alle 4 gemeinsam auf einer Map');
+
+// Allein in der Lobby → nach 30 s (hier verkürzt: 8 s) Runde gegen „CPU“
+A.ZEITEN.cpuWartenMs = 8000;
 const solo = bot('Nora', '');
 solo.client.sende({ typ: 'schloss', code: LSG });
 solo.client.sende({ typ: 'tutorial' });
 const takt3 = setInterval(() => solo.schritt(performance.now()), 16);
 await warte(500);
-pruefe(solo.zustand.cpuInMs > 13000 && solo.zustand.cpuInMs <= 15000, 'Handy sieht CPU-Countdown: ' + solo.zustand.cpuInMs);
-pruefe(raum.partien.size === 0, 'erst warten');
-await warte(15200);
-const cpuMap = [...raum.partien.values()][0];
+pruefe(solo.zustand.cpuInMs > 6000 && solo.zustand.cpuInMs <= 8000, 'Handy sieht CPU-Countdown: ' + solo.zustand.cpuInMs);
+pruefe(![...raum.partien.values()].some((p) => p.mitglieder.includes(solo.id)), 'erst warten');
+await warte(8200);
+const cpuMap = [...raum.partien.values()].find((p) => p.mitglieder.includes(solo.id));
 const cpu = cpuMap && cpuMap.mitglieder.map((id) => raum.spieler.get(id)).find((x) => x.cpu);
 pruefe(cpuMap && cpuMap.mitglieder.length === 2 && cpu && cpu.name === 'CPU', 'nach 15 s: Map gegen CPU');
 pruefe(solo.runden.size === 1 && solo.netz, 'Nora spielt');

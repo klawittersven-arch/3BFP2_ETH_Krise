@@ -8,7 +8,8 @@
  * jedes Handy einer Map rechnet die Partie bit-genau gleich und meldet das Ergebnis. Spielkern: KBS-Cannonhill (Dirk Plate).
  *
  * Übung: Nach dem Code-Schloss trifft jede Person einmal eine Zielscheibe (läuft nur auf dem Handy, ohne Server-Takt) –
- * erst danach („tutorial“) kommt sie in die Lobby. CPU: Wer 15 s allein in der Lobby wartet, spielt gegen einen einfachen
+ * erst danach („tutorial“) kommt sie in die Lobby. Ab 2 Wartenden: 15 s auf weitere warten (bei 4 nur noch 5 s).
+ * CPU: Wer 30 s allein in der Lobby wartet, spielt gegen einen einfachen
  * Computergegner „CPU“ (gesteuert vom eigenen Handy, erscheint nicht in der Bestenliste).
  *
  * Testversion (klasse=test): eigene Arena mit Computergegnern („Bot …“). Eine Person reicht für eine Runde; die Maps werden
@@ -18,12 +19,15 @@ import { DurableObject } from 'cloudflare:workers';
 const TAKT_MS = 50;              // 20 Takte pro Sekunde
 const VORLAUF_MS = 2500;         // Laden und Aufbauen vor dem ersten Takt
 const NACHLAUF_TAKTE = 60;       // nach dem Ergebnis noch 3 s (Explosionen ausklingen lassen)
-const COUNTDOWN_MS = 5000;
 const MAX_JE_MAP = 4;
 const MAX_SPIELER = 60;
 const MAX_EINGABEN_PRO_TAKT = 4;
 const SCHLOSS_PAUSE_MS = 10000;  // nach einem falschen Code 10 s warten (gegen Durchprobieren)
-export const ZEITEN = { cpuWartenMs: 15000 };  // so lange allein in der Lobby → Runde gegen „CPU“ (Tests ändern das)
+export const ZEITEN = {          // (Tests ändern das)
+  sammelnMs: 15000,   // ab 2 Wartenden so lange auf eine 3. und 4. Person warten
+  vollMs: 5000,       // sind 4 da (eine volle Map), startet es spätestens nach 5 s; so auch in der Testversion
+  cpuWartenMs: 30000, // so lange allein in der Lobby → Runde gegen „CPU“
+};
 const BOT_NAMEN = ['Bot Ada', 'Bot Ben', 'Bot Cem', 'Bot Dora', 'Bot Emil', 'Bot Fiona', 'Bot Gül', 'Bot Hugo', 'Bot Ida', 'Bot Jan', 'Bot Kira', 'Bot Leo'];
 export const OPTIONEN = { alleWaffen: false, wind: false, wetter: false, suddenDeath: 50, ende: 60 };
 
@@ -84,6 +88,7 @@ export class ArenaRaum extends DurableObject {
     this.naechstePartie = 1;
     this.phase = 'offen';          // 'offen' | 'beendet'
     this.countdownBis = null;
+    this.letzteLobbyZahl = 0;
     this.schleife = null;
     this.standGeplant = false;
     this.speichernGeplant = false;
@@ -316,17 +321,26 @@ export class ArenaRaum extends DurableObject {
   matchmaking(jetzt) {
     if (this.phase !== 'offen') { this.countdownBis = null; return; }
     const lobby = this.lobby();
+    // Wartende über die aktuelle Zahl in der Lobby informieren
+    if (lobby.length !== this.letzteLobbyZahl) {
+      this.letzteLobbyZahl = lobby.length;
+      for (const s of lobby) this.sendeZustand(s);
+      this.standBald();
+    }
     if (lobby.length < (this.test ? 1 : 2)) {
       if (this.countdownBis !== null) { this.countdownBis = null; for (const s of lobby) this.sendeZustand(s); }
-      // 15 s allein → Runde gegen den einfachen Computergegner „CPU“
+      // 30 s allein → Runde gegen den einfachen Computergegner „CPU“
       if (lobby.length === 1 && jetzt - lobby[0].lobbySeit >= ZEITEN.cpuWartenMs) {
         this.startePartie([lobby[0].id, this.freieCpu().id]);
         this.standBald();
       }
       return;
     }
-    if (this.countdownBis === null) {
-      this.countdownBis = jetzt + COUNTDOWN_MS;
+    // Ab 2 Wartenden 15 s sammeln; mit 4 (volle Map, in der Testversion immer) nur noch 5 s
+    const voll = this.test || lobby.length >= MAX_JE_MAP;
+    const dauer = voll ? ZEITEN.vollMs : ZEITEN.sammelnMs;
+    if (this.countdownBis === null || (voll && this.countdownBis - jetzt > dauer + 300)) {
+      this.countdownBis = jetzt + dauer;
       for (const s of lobby) this.sendeZustand(s);
       this.standBald();
       return;
