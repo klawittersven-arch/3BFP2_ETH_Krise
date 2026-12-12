@@ -1,7 +1,7 @@
 # ETH · Handy-Quizze „Krise erkennen“ und „Glaube und TEAM“ (3BFP2, 2. Ausbildungsjahr)
 
 Handy-Quizze als Abschlussaufgabe auf zwei Arbeitsblättern (ETH/REK, Karoline-Breitinger-Schule).
-Die SuS scannen den QR-Code auf dem AB, geben den Raumcode vom Beamer und ihren Vornamen ein und lösen kurze Antipp-Aufgaben ohne Unterlagen.
+Die SuS scannen den QR-Code auf dem AB, geben beim ersten Mal ihren Vornamen ein und wählen ihre Klasse – **kein Raumcode**. Dann lösen sie kurze Antipp-Aufgaben ohne Unterlagen.
 
 | Quiz | AB | Inhalt |
 |---|---|---|
@@ -15,25 +15,28 @@ Reihenfolge zufällig, 3 Herzen; ohne Herzen 15 Sekunden Lesepause, dann beginnt
 | Wofür | Quiz „Krise erkennen“ | Quiz „Glaube und TEAM“ |
 |---|---|---|
 | Handy (QR-Code auf dem AB) | https://eth-krise.klawittersven.workers.dev/ | https://eth-krise.klawittersven.workers.dev/?quiz=glaube |
-| Beamer (nur Lehrkraft) | https://eth-krise.klawittersven.workers.dev/beamer.html | https://eth-krise.klawittersven.workers.dev/beamer.html?quiz=glaube |
+| Beamer 3BFP2/1 | https://eth-krise.klawittersven.workers.dev/beamer.html?klasse=1 | https://eth-krise.klawittersven.workers.dev/beamer.html?klasse=1&quiz=glaube |
+| Beamer 3BFP2/2 | https://eth-krise.klawittersven.workers.dev/beamer.html?klasse=2 | https://eth-krise.klawittersven.workers.dev/beamer.html?klasse=2&quiz=glaube |
 | Testseite (Beamer + 4 Handys, ohne Server) | https://eth-krise.klawittersven.workers.dev/test.html | https://eth-krise.klawittersven.workers.dev/test.html?quiz=glaube |
 
 ## Beamer
 
-- „Neuen Raum starten“ → QR-Code und vierstelliger Raumcode erscheinen.
-- Liste: wer angemeldet ist, Stand (z. B. 12/23 ❤️❤️), Lesepause, fertig.
+- Kein Raum, kein Start: Die Beamer-Seite der Klasse öffnen – die Liste gilt für **heute** und entsteht von selbst, sobald sich das erste Handy anmeldet. Ohne `?klasse=` fragt die Seite nach der Klasse.
+- Der QR-Code am Beamer wählt die Klasse auf dem Handy schon vor.
+- Liste: wer angemeldet ist, Stand (z. B. 12/14 ❤️❤️), Lesepause, fertig.
 - Medaillen nach Reihenfolge des Fertigwerdens: 🏆 Platz 1, 🥇🥈🥉 Platz 2–4, 👍 Platz 5, danach keine.
-- Auf einen Namen tippen: **⛔ Keine Medaille** (z. B. wenn jemand zu früh gescannt hat) oder **Entfernen**.
+- Auf einen Namen tippen: **⛔ Keine Medaille** oder **Entfernen**.
+- Menü ☰: **Liste leeren** (z. B. nach einem Probedurchlauf), **Andere Klasse**, QR-Code groß, Vollbild.
 - „Häufige Fehler“: die fünf Aufgaben mit den meisten Fehlern – für die Besprechung.
-- Kein PIN: Der Beamer-Link geht nicht an die SuS. Kolleginnen und Kollegen öffnen einfach die Beamer-Adresse.
+- Kein PIN: Der Beamer-Link geht nicht an die SuS. Kolleginnen und Kollegen öffnen einfach die Beamer-Adresse ihrer Klasse.
 
 ## Anmeldung am Handy
 
-Vorname genügt. Gibt es den Vornamen im Raum schon, fragt das Handy „Sind Sie das?“ – bei „Nein“ wird zusätzlich der Anfangsbuchstabe des Nachnamens eingegeben.
+Vorname und Klasse (3BFP2/1 oder 3BFP2/2); das Handy merkt sich beides („ändern“ oben rechts). Gibt es den Vornamen heute in der Klasse schon, fragt das Handy „Sind Sie das?“ – bei „Nein“ wird zusätzlich der Anfangsbuchstabe des Nachnamens eingegeben. Der Quiz-Stand gilt je Tag: Am nächsten Tag beginnt das Quiz neu.
 
 ## Datenschutz
 
-Gespeichert werden nur eine Zufalls-Geräte-ID, der Vorname (ggf. mit Anfangsbuchstabe), der Quiz-Stand und die Kennungen falsch beantworteter Aufgaben – keine Noten. Ein Raum wird nach 6 Stunden automatisch gelöscht. Cloudflare speichert keine Protokolle (`observability` aus).
+Gespeichert werden nur eine Zufalls-Geräte-ID, der Vorname (ggf. mit Anfangsbuchstabe), die Klasse, der Quiz-Stand und die Kennungen falsch beantworteter Aufgaben – keine Noten. Jede Klassenliste wird nach 16 Stunden automatisch gelöscht (oder vorher über „Liste leeren“). Die Beamer-Seite hat kein Kennwort: Wer die Adresse kennt, sieht die Vornamen des Tages. Cloudflare speichert keine Protokolle (`observability` aus).
 
 ## Aufbau
 
@@ -42,9 +45,9 @@ Gespeichert werden nur eine Zufalls-Geräte-ID, der Vorname (ggf. mit Anfangsbuc
 | `docs/eth-quiz.js` | beide Quizze (Aufgaben, Erklärungen), Ablauf am Handy |
 | `docs/index.html`, `docs/handy.js` | Handy-Seite (Anmeldung, Quiz) |
 | `docs/beamer.html`, `docs/beamer.js` | Beamer-Seite |
-| `docs/spiel.js` | Spielstand eines Raums (Worker und Testseite) |
+| `docs/spiel.js` | Stand einer Klassenliste (Worker und Testseite) |
 | `docs/config.js` | Adressen und Namensfilter |
-| `worker/src/index.js` | Cloudflare-Worker mit Durable Object `EthRaum` |
+| `worker/src/index.js` | Cloudflare-Worker mit Durable Object `EthRaum` (eine Liste je Klasse, Quiz und Tag) |
 | `tests/eth.test.mjs` | Prüfungen: `node tests/eth.test.mjs` |
 
 ## Einmalig einrichten (Cloudflare)

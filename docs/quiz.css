@@ -54,3 +54,9 @@
 .teamchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
 .teamchip{border-radius:999px;padding:4px 10px;font-size:15px;font-weight:600;color:#fff;background:#5D6D7E}
 .teamchip.D{background:#C0392B}.teamchip.N{background:#2E8B57}.teamchip.A{background:#B9770E}.teamchip.NA{background:#6C3483}.teamchip.H{background:#5D6D7E}
+
+/* Anmeldung ohne Raumcode: Klasse wählen */
+.klassenwahl{display:flex;gap:10px;margin:6px 0 4px}
+.klassenwahl .klasse{flex:1;padding:14px 8px;font-size:18px;font-weight:700;background:#fff;color:#1F4E78;border:2px solid #1F4E78}
+.klassenwahl .klasse.an{background:#1F4E78;color:#fff}
+.leiste .leiste-knopf{background:transparent;border:1px solid rgba(255,255,255,.65);color:#fff;border-radius:8px;padding:2px 9px;font-size:13px}

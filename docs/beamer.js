@@ -1,16 +1,19 @@
-/* ETH · Handy-Quiz – Beamer (Laptop der Lehrkraft). beamer.html = Quiz „Krise erkennen“, beamer.html?quiz=glaube = Quiz „Glaube und TEAM“.
- * Zeigt QR-Code und Raumcode, wer wie weit ist, Medaillen nach Reihenfolge des Fertigwerdens und häufige Fehler.
+/* ETH · Handy-Quiz – Beamer (Laptop der Lehrkraft). Kein Raumcode: feste Seite je Klasse.
+ *   beamer.html?klasse=1 → Liste 3BFP2/1 (Quiz „Krise erkennen“), beamer.html?klasse=2 → 3BFP2/2; dazu ?quiz=glaube für „Glaube und TEAM“.
+ * Die Liste gilt für heute und entsteht von selbst, sobald sich das erste Handy anmeldet.
  * Lehrkraft-Funktionen ohne PIN (der Beamer-Link geht nicht an die SuS); Kolleginnen nutzen ihn ohne Einrichtung. */
 import { ETH_NAMEN, ETH, QUIZ_ID } from './eth-quiz.js';
 import { transport } from './transport.js';
 
 const C = window.CONFIG;
 const T = transport();
-const SPEICHER = 'ethkrise-beamer' + (T.test ? '-t' : '') + (QUIZ_ID === 'krise' ? '' : '-' + QUIZ_ID);
+const PARAM = new URLSearchParams(location.search);
+const KLASSEN = { 1: '3BFP2/1', 2: '3BFP2/2' };
+const KLASSE = KLASSEN[PARAM.get('klasse')] ? PARAM.get('klasse') : '';
 const buehne = document.getElementById('buehne');
 const reiter = document.getElementById('reiter');
 const menue = document.getElementById('menue');
-const b = { raum: '', schluessel: '', stand: null, verb: null, verbunden: true, qrGross: false };
+const b = { raum: KLASSE ? KLASSE + '-' + QUIZ_ID : '', stand: null, verb: null, verbunden: true, qrGross: false, leerenFrage: false };
 
 function el(tag, attr, kinder) {
   const e = document.createElement(tag);
@@ -26,45 +29,34 @@ function el(tag, attr, kinder) {
 }
 function handyUrl() {
   const basis = T.test ? location.href.replace(/beamer(\.html)?(\?.*)?$/, '') : C.HANDY_URL;
-  return basis + '?raum=' + b.raum + (QUIZ_ID === 'krise' ? '' : '&quiz=' + QUIZ_ID);
+  return basis + '?klasse=' + KLASSE + (QUIZ_ID === 'krise' ? '' : '&quiz=' + QUIZ_ID);
 }
+function seite(k) { return location.pathname + '?klasse=' + k + (QUIZ_ID === 'krise' ? '' : '&quiz=' + QUIZ_ID) + (T.test ? '&test=b' : ''); }
 function lehrer(daten) {
-  return T.senden('/lehrer', Object.assign({ raum: b.raum, schluessel: b.schluessel }, daten)).then((x) => {
+  return T.senden('/lehrer', Object.assign({ raum: b.raum }, daten)).then((x) => {
     if (x.d && x.d.ok && x.d.typ === 'beamer') { b.stand = x.d; zeichnen(); }
     return x;
   });
 }
 
-/* ---------- Start und Raum ---------- */
+/* ---------- Start: Klasse wählen (nur ohne ?klasse=) ---------- */
 function start() {
-  let alt = null;
-  try { alt = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch (e) { /* egal */ }
   buehne.innerHTML = '';
   reiter.innerHTML = '';
   buehne.appendChild(el('div', { class: 'start' }, [
     el('h1', { text: ETH.titel + ' (Beamer)' }),
-    el('p', { class: 'unter', text: 'ETH · Abschlussaufgabe: Quiz am Handy für alle · Fortschritt und Medaillen' }),
-    el('button', { class: 'gross', text: 'Neuen Raum starten', onclick: neuerRaum }),
-    alt && Date.now() - alt.um < 6 * 3600000 ? el('div', { class: 'woche7' }, [el('p', { text: 'Raum ' + alt.raum + ' von vorhin läuft noch.' }), el('button', { class: 'an', text: 'Weiter mit Raum ' + alt.raum, onclick: () => { b.raum = alt.raum; b.schluessel = alt.schluessel; verbinden(); } })]) : null,
+    el('p', { class: 'unter', text: 'ETH · Welche Klasse? Die Liste gilt für heute und entsteht von selbst – kein Raumcode nötig.' }),
+    el('div', { class: 'woche7' }, Object.keys(KLASSEN).map((k) => el('button', { class: 'gross', style: 'margin:8px', text: KLASSEN[k], onclick: () => { location.href = seite(k); } }))),
     T.test ? el('p', { class: 'testhinweis', text: 'Testseite – alles läuft nur in diesem Browser.' }) : null,
   ]));
-  if (T.test) neuerRaum();
-}
-function neuerRaum() {
-  T.senden('/raum', {}).then((x) => {
-    if (!x.d || !x.d.ok) { buehne.appendChild(el('p', { class: 'meldung', text: 'Der Raum konnte nicht angelegt werden. Ist das WLAN an?' })); return; }
-    b.raum = x.d.raum; b.schluessel = x.d.schluessel;
-    try { localStorage.setItem(SPEICHER, JSON.stringify({ raum: b.raum, schluessel: b.schluessel, um: Date.now() })); } catch (e) { /* egal */ }
-    verbinden();
-  }).catch(() => buehne.appendChild(el('p', { class: 'meldung', text: 'Keine Verbindung zum Server.' })));
 }
 function verbinden() {
   if (b.verb) b.verb.stopp();
   b.verb = T.verbinden({
-    raum: b.raum, schluessel: b.schluessel,
+    raum: b.raum, lehrer: true,
     onStand: (st) => { b.stand = st; zeichnen(); },
     onStatus: (v) => { b.verbunden = v; reiterZeichnen(); },
-    onFehler: () => { try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ } b.stand = null; start(); },
+    onFehler: () => { setTimeout(verbinden, 2000); },
   });
 }
 
@@ -72,7 +64,7 @@ function verbinden() {
 function reiterZeichnen() {
   reiter.innerHTML = '';
   reiter.appendChild(el('button', { class: 'an', text: '🕊️ ETH · ' + ETH.titel, onclick: () => { b.qrGross = false; zeichnen(); } }));
-  reiter.appendChild(el('span', { class: 'raum', text: (b.verbunden ? '🟢' : '🔴') + ' Raum ' + b.raum }));
+  reiter.appendChild(el('span', { class: 'raum', text: (b.verbunden ? '🟢' : '🔴') + ' ' + KLASSEN[KLASSE] + ' · heute' }));
   reiter.appendChild(el('button', { text: '☰', onclick: menueZeigen }));
 }
 function menueZeigen() {
@@ -80,7 +72,13 @@ function menueZeigen() {
   menue.innerHTML = '';
   menue.appendChild(el('button', { text: '⛶ Vollbild', onclick: () => { menue.hidden = true; if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } }));
   menue.appendChild(el('button', { text: '🔗 QR-Code groß', onclick: () => { menue.hidden = true; b.qrGross = true; zeichnen(); } }));
-  menue.appendChild(el('button', { text: '🆕 Neuer Raum', onclick: () => { menue.hidden = true; try { localStorage.removeItem(SPEICHER); } catch (e) { /* egal */ } if (b.verb) b.verb.stopp(); b.stand = null; start(); } }));
+  menue.appendChild(el('button', { text: '🧹 Liste leeren …', onclick: () => {
+    menue.innerHTML = '';
+    menue.appendChild(el('p', { style: 'margin:4px 0 8px;font-weight:700', text: 'Alle Namen und Stände dieser Liste löschen?' }));
+    menue.appendChild(el('button', { text: '🧹 Ja, Liste leeren', onclick: () => { menue.hidden = true; lehrer({ typ: 'leeren' }); } }));
+    menue.appendChild(el('button', { text: '✕ Abbrechen', onclick: () => { menue.hidden = true; } }));
+  } }));
+  menue.appendChild(el('button', { text: '🔁 Andere Klasse (' + KLASSEN[KLASSE === '1' ? '2' : '1'] + ')', onclick: () => { location.href = seite(KLASSE === '1' ? '2' : '1'); } }));
   menue.appendChild(el('button', { text: '✕ Schließen', onclick: () => { menue.hidden = true; } }));
 }
 function qr(groesse) {
@@ -114,7 +112,7 @@ function zeichnen() {
   reiterZeichnen();
   buehne.innerHTML = '';
   if (b.qrGross) {
-    buehne.appendChild(el('div', { class: 'mitte' }, [qr(420), el('div', { class: 'code', text: 'Raumcode ' + b.raum }), el('p', { class: 'url', text: handyUrl() }), el('button', { text: 'Zurück', onclick: () => { b.qrGross = false; zeichnen(); } })]));
+    buehne.appendChild(el('div', { class: 'mitte' }, [qr(420), el('div', { class: 'code', text: KLASSEN[KLASSE] }), el('p', { class: 'url', text: handyUrl() }), el('button', { text: 'Zurück', onclick: () => { b.qrGross = false; zeichnen(); } })]));
     return;
   }
   const st = b.stand;
@@ -123,10 +121,10 @@ function zeichnen() {
   buehne.appendChild(el('div', { class: 'kopf' }, [
     el('div', {}, [
       el('h1', { text: '🕊️ ' + ETH.titel }),
-      el('p', { class: 'unter', text: 'QR-Code auf dem Arbeitsblatt scannen, Raumcode und Vornamen eingeben. Ohne Unterlagen!' }),
+      el('p', { class: 'unter', text: 'QR-Code auf dem Arbeitsblatt scannen, Vornamen eingeben und Klasse ' + KLASSEN[KLASSE] + ' wählen. Ohne Unterlagen!' }),
       el('h2', { style: 'margin-top:10px', text: fertig + ' von ' + st.personen.length + ' fertig' }),
     ]),
-    el('div', { class: 'qr-klein' }, [qr(190), el('div', { class: 'code', text: b.raum })]),
+    el('div', { class: 'qr-klein' }, [qr(190), el('div', { class: 'code klein', text: KLASSEN[KLASSE] })]),
   ]));
   const liste = el('div', { class: 'liste' });
   const sortiert = st.personen.slice().sort((a, c) => {
@@ -147,6 +145,6 @@ function zeichnen() {
   if (top.length) buehne.appendChild(el('div', { class: 'fehlerliste' }, [el('h2', { text: 'Häufige Fehler' })].concat(top.map((k) => el('div', { class: 'zeile' }, [el('span', { text: ETH_NAMEN[k] || k }), el('b', { text: zaehl[k] + '×' })])))));
 }
 
-document.title = ETH.titel + ' (Beamer)';
+document.title = ETH.titel + (KLASSE ? ' – ' + KLASSEN[KLASSE] : '') + ' (Beamer)';
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menue.hidden = true; if ((e.key === 'q' || e.key === 'Q') && b.stand) { b.qrGross = !b.qrGross; zeichnen(); } });
-start();
+if (KLASSE) verbinden(); else start();

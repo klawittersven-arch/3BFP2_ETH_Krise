@@ -4,11 +4,11 @@
  * sperren ihn), fragt die Seite alle paar Sekunden nach (Reserve) und versucht es jede Minute
  * wieder live. Nach dem Entsperren des Handys wird sofort neu verbunden.
  *
- *   EthVerbindung.starten({ basis, raum, geraeteId | schluessel, onStand, onStatus, onFehler, wege? })
+ *   EthVerbindung.starten({ basis, raum, geraeteId | lehrer: true, onStand, onStatus, onFehler, wege? })
  *     wege (freiwillig): { ws, stand, zustand } – andere Wege, nicht nötig
  *     onStand(stand)      jeder neue Stand vom Worker
  *     onStatus(verbunden) true/false (für die Anzeige „Verbindung unterbrochen“)
- *     onFehler(grund)     'unbekannt' (Raum gibt es nicht mehr), 'entfernt', 'schluessel'
+ *     onFehler(grund)     'unbekannt' (Handy nicht mehr in der Liste, z. B. nach „Liste leeren“), 'entfernt'
  *   → { jetzt(), neu(), stopp() }   jetzt() = Uhrzeit des Workers (für Uhren)
  */
 (function () {
@@ -18,7 +18,7 @@
   var PING_MS = 25000;
 
   function starten(o) {
-    var lehrer = !!o.schluessel;
+    var lehrer = !!o.lehrer;
     var nurAbfrage = false;
     try { nurAbfrage = new URLSearchParams(location.search).get('verbindung') === 'abfrage'; } catch (e) { /* alt */ }
     var ws = null, wsFehler = 0, wsTimer = null, pingTimer = null, abfrageTimer = null, wsVersuchTimer = null;
@@ -46,7 +46,7 @@
 
     var wege = o.wege || { ws: '/api/ws', stand: '/api/stand', zustand: '/api/zustand' };
     function adresse(weg) {
-      var p = 'raum=' + encodeURIComponent(o.raum) + (lehrer ? '&schluessel=' + encodeURIComponent(o.schluessel) : '&geraeteId=' + encodeURIComponent(o.geraeteId));
+      var p = 'raum=' + encodeURIComponent(o.raum) + (lehrer ? '&lehrer=1' : '&geraeteId=' + encodeURIComponent(o.geraeteId));
       return o.basis + weg + '?' + p;
     }
 

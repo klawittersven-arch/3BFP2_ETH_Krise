@@ -70,38 +70,55 @@ pruefe(S.lehrer(st, { typ: 'entfernen', id: 'eeeeeeee2' }) && !st.personen.eeeee
 pruefe(!S.anmelden(st, 'eeeeeeee2', 'Tom', false, 50).ok, 'entferntes Gerät kann nicht wieder rein');
 pruefe(!S.lehrer(st, { typ: 'phase' }), 'unbekannte Aktion abgelehnt');
 
+/* ---------- Lehrkraft: Liste leeren ---------- */
+const st2 = S.neuerStand();
+S.anmelden(st2, 'llllllll1', 'Ana', false, 0); S.entfernen(st2, 'llllllll1'); S.anmelden(st2, 'llllllll2', 'Ben', false, 0);
+pruefe(S.lehrer(st2, { typ: 'leeren' }) && !Object.keys(st2.personen).length && !Object.keys(st2.entfernt).length, 'Liste leeren löscht Namen und Sperren');
+
 /* ---------- Worker (Durable Object mit Speicher-Nachbau) ---------- */
 function neuesObjekt() {
   const m = new Map();
   const storage = { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async (k) => m.delete(k), deleteAll: async () => m.clear(), setAlarm: async () => {} };
-  return new W.EthRaum({ storage, getWebSockets: () => [], setWebSocketAutoResponse: () => {}, acceptWebSocket: () => {} }, {});
+  return { o: new W.EthRaum({ storage, getWebSockets: () => [], setWebSocketAutoResponse: () => {}, acceptWebSocket: () => {} }, {}), m };
 }
-const o = neuesObjekt();
-const SCHL = 'A'.repeat(32);
-pruefe((await o.anlegen('1234', SCHL, 60000)).ok, 'Raum anlegen');
-pruefe(!(await o.anlegen('1234', SCHL, 60000)).ok, 'belegter Raum nicht doppelt');
-pruefe((await o.anmelden('geraet0001', 'Lea', false)).geraeteId === 'geraet0001', 'Anmelden im Worker');
-const d2 = await o.anmelden('geraet0002', 'lea', false);
+const { o, m: speicher } = neuesObjekt();
+const RAUM = '2-krise', DAUER = 960 * 60000;
+pruefe((await o.stand(RAUM, DAUER)).typ === 'beamer', 'Liste entsteht von selbst (kein Raumcode)');
+pruefe(speicher.get('meta').laeuftAb - speicher.get('meta').angelegt === DAUER, 'Liste läuft nach 16 Stunden ab');
+pruefe((await o.anmelden(RAUM, DAUER, 'geraet0001', 'Lea', false)).geraeteId === 'geraet0001', 'Anmelden im Worker');
+const d2 = await o.anmelden(RAUM, DAUER, 'geraet0002', 'lea', false);
 pruefe(!d2.ok && d2.grund === 'name', 'gleicher Name im Worker → Rückfrage');
-pruefe((await o.melden('geraet0001', { teil: 'eth', stand: 23, gesamt: 23, herzen: 1, status: 'fertig' })).ok, 'Melden im Worker');
-pruefe((await o.stand('B'.repeat(32))).grund === 'schluessel', 'falscher Schlüssel abgelehnt');
-const bs = await o.stand(SCHL);
-pruefe(bs.typ === 'beamer' && bs.personen.length === 1 && bs.personen[0].eth.status === 'fertig', 'Beamer-Stand im Worker');
-pruefe((await o.lehrer(SCHL, { typ: 'medaille', id: 'geraet0001', keine: true })).personen[0].keineMedaille, 'Medaille sperren im Worker');
-pruefe(!(await o.lehrer(SCHL, { typ: 'phase', phase: 'x' })).ok, 'fremde Lehrer-Aktion im Worker abgelehnt');
-pruefe((await o.zustand('geraet0001')).ich.name === 'Lea', 'Handy-Stand im Worker');
+pruefe((await o.melden(RAUM, DAUER, 'geraet0001', { teil: 'eth', stand: 14, gesamt: 14, herzen: 1, status: 'fertig' })).ok, 'Melden im Worker');
+pruefe((await o.melden(RAUM, DAUER, 'geraet0009', { teil: 'eth', stand: 1, gesamt: 14, herzen: 3, status: 'arbeitet' })).grund === 'unbekannt', 'unbekanntes Handy → neu anmelden');
+const bs = await o.stand(RAUM, DAUER);
+pruefe(bs.personen.length === 1 && bs.personen[0].eth.status === 'fertig', 'Beamer-Stand im Worker');
+pruefe((await o.lehrer(RAUM, DAUER, { typ: 'medaille', id: 'geraet0001', keine: true })).personen[0].keineMedaille, 'Medaille sperren im Worker (ohne Kennwort)');
+pruefe(!(await o.lehrer(RAUM, DAUER, { typ: 'phase', phase: 'x' })).ok, 'fremde Lehrer-Aktion abgelehnt');
+pruefe((await o.zustand(RAUM, DAUER, 'geraet0001')).ich.name === 'Lea', 'Handy-Stand im Worker');
+pruefe((await o.lehrer(RAUM, DAUER, { typ: 'leeren' })).personen.length === 0, 'Liste leeren im Worker');
+pruefe((await o.zustand(RAUM, DAUER, 'geraet0001')).grund === 'unbekannt', 'nach dem Leeren: Handy meldet sich neu an');
 await o.alarm();
-pruefe((await o.stand(SCHL)).grund === 'unbekannt', 'nach Ablauf gelöscht');
+pruefe(!speicher.size, 'nach Ablauf gelöscht');
 
 /* ---------- Worker: Wege ---------- */
-const env = { RAUM: { idFromName: (n) => n, get: () => o } };
+const namen = [];
+const env = { RAUM: { idFromName: (n) => { namen.push(n); return n; }, get: () => o } };
+const rs = await W.default.fetch(new Request('https://x/api/stand?raum=1-glaube&lehrer=1'), env);
+pruefe(rs.status === 200, 'Beamer-Stand ohne Kennwort');
+pruefe(/^eth-1-glaube-\d{4}-\d{2}-\d{2}$/.test(namen[namen.length - 1]), 'Liste je Klasse, Quiz und Tag (' + namen[namen.length - 1] + ')');
+pruefe((await W.default.fetch(new Request('https://x/api/stand?raum=1234'), env)).status === 400, 'alter Raumcode abgelehnt');
+pruefe((await W.default.fetch(new Request('https://x/api/stand?raum=3-krise'), env)).status === 400, 'unbekannte Klasse abgelehnt');
+pruefe((await W.default.fetch(new Request('https://x/api/raum', { method: 'POST' }), env)).status === 404, 'kein „Raum starten“ mehr');
 const r404 = await W.default.fetch(new Request('https://x/api/quatsch'), env);
 pruefe(r404.status === 404, 'unbekannter Weg → 404');
-const r400 = await W.default.fetch(new Request('https://x/api/anmelden', { method: 'POST', body: JSON.stringify({ raum: '12', geraeteId: 'x', name: 'A' }) }), env);
+const r400 = await W.default.fetch(new Request('https://x/api/anmelden', { method: 'POST', body: JSON.stringify({ raum: '2-krise', geraeteId: 'x', name: 'A' }) }), env);
 pruefe(r400.status === 400, 'ungültige Anmeldung → 400');
-const rOpt = await W.default.fetch(new Request('https://x/api/raum', { method: 'OPTIONS' }), env);
+const rOk = await W.default.fetch(new Request('https://x/api/anmelden', { method: 'POST', body: JSON.stringify({ raum: '2-krise', geraeteId: 'geraet0005', name: 'Mo' }) }), env);
+pruefe(rOk.status === 200, 'Anmeldung mit Klasse und Vorname');
+const rOpt = await W.default.fetch(new Request('https://x/api/stand', { method: 'OPTIONS' }), env);
 pruefe(rOpt.status === 204 && rOpt.headers.get('Access-Control-Allow-Origin') === '*', 'CORS-Vorabfrage');
 pruefe(W.namePruefen('  Lea   M. ') === 'Lea M.' && W.namePruefen('<b>') === null && W.namePruefen('A') === null, 'Namen prüfen');
+pruefe(W.datumBerlin(Date.UTC(2026, 11, 14, 23, 30)) === '2026-12-15', 'Datum nach Berliner Zeit');
 
 console.log((nok ? '❌ ' : '✅ ') + ok + ' Prüfungen bestanden, ' + nok + ' fehlgeschlagen');
 if (nok) process.exit(1);

@@ -19,8 +19,8 @@
     { "tag": "v1", "new_sqlite_classes": ["EthRaum"] }
   ],
   "vars": {
-    // So lange gibt es einen Raum; danach wird alles automatisch gelöscht.
-    "LEBENSDAUER_MINUTEN": "360"
+    // So lange gibt es eine Klassenliste (je Klasse, Quiz und Tag); danach wird alles automatisch gelöscht.
+    "LEBENSDAUER_MINUTEN": "960"
   },
   // Keine Protokolle bei Cloudflare speichern (enthielten sonst Namen).
   "observability": { "enabled": false }

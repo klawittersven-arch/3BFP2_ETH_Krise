@@ -1,6 +1,6 @@
-/* ETH · Quiz „Krise und Glaube“ – Spielstand eines Raums (wird vom Worker und von der Testseite benutzt).
- * Ein Raum: Personen (Vorname, ggf. + Anfangsbuchstabe), Quiz-Stand je Person, entfernte Geräte.
- * Keine Noten. Der Raum wird nach 6 Stunden gelöscht (siehe worker/src/index.js). */
+/* ETH · Handy-Quizze – Stand einer Klassenliste (je Klasse, Quiz und Tag; wird vom Worker und von der Testseite benutzt).
+ * Personen (Vorname, ggf. + Anfangsbuchstabe), Quiz-Stand je Person, entfernte Geräte. Keine Noten.
+ * Die Liste wird nach 16 Stunden gelöscht oder am Beamer geleert (siehe worker/src/index.js). */
 
 export const VERSION = 1;
 export const MAX_PERSONEN = 60;
@@ -75,6 +75,7 @@ export function lehrer(st, m) {
   switch (m && m.typ) {
     case 'medaille': { const p = st.personen[String(m.id || '')]; if (!p) return false; p.keineMedaille = !!m.keine; return true; }
     case 'entfernen': return entfernen(st, String(m.id || ''));
+    case 'leeren': st.personen = {}; st.entfernt = {}; return true;
     case 'abfrage': return true;
     default: return false;
   }

@@ -21,15 +21,15 @@
 <body>
 <header>
   <h1>🧪 Testseite ETH-Quiz</h1>
-  <p>Alles läuft nur in diesem Browser – kein Server, keine echten Daten. Links der Beamer, rechts vier Handys (zum Ausprobieren selbst antippen). Quiz „Krise erkennen“: test.html · Quiz „Glaube und TEAM“: test.html?quiz=glaube</p>
+  <p>Alles läuft nur in diesem Browser – kein Server, keine echten Daten. Links der Beamer (Klasse 3BFP2/2), rechts vier Handys (zum Ausprobieren selbst antippen). Quiz „Krise erkennen“: test.html · Quiz „Glaube und TEAM“: test.html?quiz=glaube</p>
 </header>
 <div class="flaeche">
-  <iframe class="beamer" id="beamer" src="beamer.html?test=b"></iframe>
+  <iframe class="beamer" id="beamer" src="beamer.html?test=b&klasse=2"></iframe>
   <div class="handys">
-    <div class="handy"><b>Handy 1 (Mira)</b><iframe src="index.html?test=1&name=Mira&raum=0000"></iframe></div>
-    <div class="handy"><b>Handy 2 (Tom)</b><iframe src="index.html?test=2&name=Tom&raum=0000"></iframe></div>
-    <div class="handy"><b>Handy 3 (Elif)</b><iframe src="index.html?test=3&name=Elif&raum=0000"></iframe></div>
-    <div class="handy"><b>Handy 4 (Mira – gleicher Name)</b><iframe src="index.html?test=4&name=Mira&raum=0000"></iframe></div>
+    <div class="handy"><b>Handy 1 (Mira)</b><iframe src="index.html?test=1&name=Mira&klasse=2"></iframe></div>
+    <div class="handy"><b>Handy 2 (Tom)</b><iframe src="index.html?test=2&name=Tom&klasse=2"></iframe></div>
+    <div class="handy"><b>Handy 3 (Elif)</b><iframe src="index.html?test=3&name=Elif&klasse=2"></iframe></div>
+    <div class="handy"><b>Handy 4 (Mira – gleicher Name)</b><iframe src="index.html?test=4&name=Mira&klasse=2"></iframe></div>
   </div>
 </div>
 <script>
@@ -39,7 +39,6 @@
 <script type="module">
 import * as S from './spiel.js';
 // Die Testseite spielt den Worker: ein Stand im Speicher, Nachrichten der Rahmen per postMessage.
-const RAUM = '0000', SCHLUESSEL = 'TEST'.repeat(8);
 let st = S.neuerStand();
 const verbunden = new Map();   // Fenster → { lehrer, id }
 for (const k of Object.keys(localStorage)) if (k.startsWith('ethkrise-t') || k.startsWith('ethkrise-beamer-t')) localStorage.removeItem(k);
@@ -54,13 +53,16 @@ function verteilen() {
 }
 function antwort(weg, k) {
   const jetzt = Date.now();
-  if (weg === '/raum') { st = S.neuerStand(); return { status: 200, d: { ok: true, raum: RAUM, schluessel: SCHLUESSEL } }; }
   if (weg === '/anmelden') {
     const e = S.anmelden(st, k.geraeteId, k.name, !!k.bestaetigt, jetzt);
     if (!e.ok) return { status: e.grund === 'name' ? 409 : 410, d: e };
     return { status: 200, d: Object.assign(S.handyAnsicht(st, e.geraeteId, jetzt), { geraeteId: e.geraeteId }) };
   }
-  if (weg === '/melden') return { status: 200, d: { ok: S.melden(st, k.geraeteId, k, jetzt) } };
+  if (weg === '/melden') {
+    if (st.entfernt[k.geraeteId]) return { status: 410, d: { ok: false, grund: 'entfernt' } };
+    if (!st.personen[k.geraeteId]) return { status: 404, d: { ok: false, grund: 'unbekannt' } };
+    return { status: 200, d: { ok: S.melden(st, k.geraeteId, k, jetzt) } };
+  }
   if (weg === '/lehrer') {
     const ok = S.lehrer(st, k);
     return { status: ok ? 200 : 400, d: ok ? S.beamerAnsicht(st, jetzt, new Set(Object.keys(st.personen))) : { ok: false, grund: 'ungueltig' } };

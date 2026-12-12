@@ -1,25 +1,25 @@
-/* ETH (2. AJ, 3BFP2) · Quiz „Krise und Glaube“ – Cloudflare-Worker (Räume für Beamer und Handys).
- * Aufbau wie die Reanimations-Stunde im Projekt kb3-notfall. Die Web-App (Ordner docs/) liefert Cloudflare
- * über „assets“ selbst aus; dieser Worker beantwortet nur die Wege unter /api/.
+/* ETH (2. AJ, 3BFP2) · Handy-Quizze „Krise erkennen“ und „Glaube und TEAM“ – Cloudflare-Worker.
+ * Die Web-App (Ordner docs/) liefert Cloudflare über „assets“ selbst aus; dieser Worker beantwortet nur /api/.
  *
- * Ein Raum = ein Durable Object „EthRaum“ (vierstelliger Code, 6 Stunden gültig).
+ * Kein Raumcode: Es gibt automatisch eine Liste je Klasse, Quiz und Tag (Durable Object „EthRaum“,
+ * Name eth-<klasse>-<quiz>-<Datum in Berlin>). Die Liste entsteht beim ersten Zugriff und wird nach 16 Stunden gelöscht
+ * (oder vorher über „Liste leeren“ am Beamer).
+ *   raum = "<klasse>-<quiz>", z. B. "2-krise" (Klasse 3BFP2/2, Quiz „Krise erkennen“) oder "1-glaube"
  *
- *   POST /api/raum                                → { raum, schluessel }
- *   GET  /api/ws?raum=&schluessel= | &geraeteId=  Live-Verbindung (Beamer bzw. Handy)
- *   GET  /api/stand?raum=&schluessel=             Beamer-Stand (Reserve)
- *   GET  /api/zustand?raum=&geraeteId=            Handy-Stand (Reserve)
+ *   GET  /api/ws?raum=&lehrer=1 | &geraeteId=     Live-Verbindung (Beamer bzw. Handy)
+ *   GET  /api/stand?raum=&lehrer=1                 Beamer-Stand (Reserve)
+ *   GET  /api/zustand?raum=&geraeteId=             Handy-Stand (Reserve)
  *   POST /api/anmelden { raum, geraeteId, name, bestaetigt? }   gleicher Name → 409 { grund: 'name', vorhanden }
- *   POST /api/lehrer   { raum, schluessel, typ: 'medaille'|'entfernen'|'abfrage', id?, keine? }
+ *   POST /api/lehrer   { raum, typ: 'medaille'|'entfernen'|'leeren'|'abfrage', id?, keine? }
  *   POST /api/melden   { raum, geraeteId, teil: 'eth', stand, gesamt, herzen, status, fehler? }
  *
- * Datensparsamkeit: Zufalls-Geräte-ID, Vorname (ggf. + Anfangsbuchstabe), Quiz-Stand und Kennungen falscher Antworten.
- * Nach LEBENSDAUER_MINUTEN löscht ein Alarm den Raum. Alle Namen sieht nur der Laptop mit dem Schlüssel. */
+ * Lehrkraft-Funktionen ohne Kennwort (Svens Vorgabe: die SuS bekommen den Beamer-Link nicht).
+ * Datensparsamkeit: Zufalls-Geräte-ID, Vorname (ggf. + Anfangsbuchstabe), Quiz-Stand, Kennungen falscher Antworten. */
 import { DurableObject } from 'cloudflare:workers';
 import * as R from '../../docs/spiel.js';
 
-const RAUM_MUSTER = /^\d{4}$/;
+const RAUM_MUSTER = /^[12]-(krise|glaube)$/;
 const ID_MUSTER = /^[a-z0-9]{8,40}$/;
-const SCHLUESSEL_MUSTER = /^[A-Za-z0-9]{20,64}$/;
 const NAME_MUSTER = /^[A-Za-z0-9ÄÖÜäöüßÀ-ÖØ-öø-ÿĀ-ž _.-]+$/;
 const MAX_KOERPER = 2000;
 const ONLINE_ABFRAGE_MS = 12000;
@@ -40,34 +40,23 @@ function fehlerStatus(erg) {
 }
 function lebensdauerMs(env) {
   const min = Number(env.LEBENSDAUER_MINUTEN);
-  return (Number.isFinite(min) && min > 0 ? min : 360) * 60000;
+  return (Number.isFinite(min) && min > 0 ? min : 960) * 60000;
+}
+export function datumBerlin(ms) {
+  try { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(ms)); } catch (e) { return new Date(ms).toISOString().slice(0, 10); }
 }
 export function namePruefen(n) {
   const name = String(n ?? '').trim().replace(/\s+/g, ' ');
   return name.length >= 2 && name.length <= 24 && NAME_MUSTER.test(name) ? name : null;
 }
-function gleich(a, b) {
-  a = String(a); b = String(b);
-  if (a.length !== b.length) return false;
-  let u = 0;
-  for (let i = 0; i < a.length; i++) u |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return u === 0;
-}
 function senden(ws, daten) { try { ws.send(typeof daten === 'string' ? daten : JSON.stringify(daten)); } catch (e) { /* zu */ } }
 function anhang(ws) { try { return ws.deserializeAttachment() || {}; } catch (e) { return {}; } }
-function zufall(laenge, zeichen) {
-  const z = new Uint8Array(laenge);
-  crypto.getRandomValues(z);
-  let aus = '';
-  for (let i = 0; i < laenge; i++) aus += zeichen[z[i] % zeichen.length];
-  return aus;
-}
 async function jsonLesen(request) {
   const text = await request.text();
   if (text.length > MAX_KOERPER) return null;
   try { return JSON.parse(text); } catch (e) { return null; }
 }
-const stub = (env, raum) => env.RAUM.get(env.RAUM.idFromName('eth-' + raum));
+const stub = (env, raum) => env.RAUM.get(env.RAUM.idFromName('eth-' + raum + '-' + datumBerlin(Date.now())));
 
 export default {
   async fetch(request, env) {
@@ -84,25 +73,16 @@ export default {
         if (!RAUM_MUSTER.test(raum)) return new Response('ungültig', { status: 400 });
         return stub(env, raum).fetch(request);
       }
-      if (weg === '/api/raum' && request.method === 'POST') {
-        const schluessel = zufall(32, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789');
-        for (let v = 0; v < 12; v++) {
-          const raum = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
-          const erg = await stub(env, raum).anlegen(raum, schluessel, lebensdauerMs(env));
-          if (erg.ok) return antwort({ ok: true, raum, schluessel, laeuftAb: erg.laeuftAb });
-        }
-        return antwort({ ok: false, grund: 'kein-code-frei' }, 503);
-      }
       if (weg === '/api/stand' && request.method === 'GET') {
-        const raum = url.searchParams.get('raum') || '', schluessel = url.searchParams.get('schluessel') || '';
-        if (!RAUM_MUSTER.test(raum) || !SCHLUESSEL_MUSTER.test(schluessel)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-        const erg = await stub(env, raum).stand(schluessel);
+        const raum = url.searchParams.get('raum') || '';
+        if (!RAUM_MUSTER.test(raum)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
+        const erg = await stub(env, raum).stand(raum, lebensdauerMs(env));
         return antwort(erg, fehlerStatus(erg));
       }
       if (weg === '/api/zustand' && request.method === 'GET') {
         const raum = url.searchParams.get('raum') || '', geraeteId = url.searchParams.get('geraeteId') || '';
         if (!RAUM_MUSTER.test(raum) || !ID_MUSTER.test(geraeteId)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-        const erg = await stub(env, raum).zustand(geraeteId);
+        const erg = await stub(env, raum).zustand(raum, lebensdauerMs(env), geraeteId);
         return antwort(erg, fehlerStatus(erg));
       }
       if (request.method === 'POST' && ['/api/anmelden', '/api/lehrer', '/api/melden'].includes(weg)) {
@@ -112,18 +92,18 @@ export default {
         if (!RAUM_MUSTER.test(raum)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
         const s = stub(env, raum);
         let erg;
+        const dauer = lebensdauerMs(env);
         if (weg === '/api/lehrer') {
-          if (!SCHLUESSEL_MUSTER.test(String(d.schluessel ?? ''))) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-          erg = await s.lehrer(String(d.schluessel), d);
+          erg = await s.lehrer(raum, dauer, d);
         } else {
           const geraeteId = String(d.geraeteId ?? '');
           if (!ID_MUSTER.test(geraeteId)) return antwort({ ok: false, grund: 'ungueltig' }, 400);
           if (weg === '/api/anmelden') {
             const name = namePruefen(d.name);
             if (!name) return antwort({ ok: false, grund: 'ungueltig' }, 400);
-            erg = await s.anmelden(geraeteId, name, d.bestaetigt === true);
+            erg = await s.anmelden(raum, dauer, geraeteId, name, d.bestaetigt === true);
           } else {
-            erg = await s.melden(geraeteId, d);
+            erg = await s.melden(raum, dauer, geraeteId, d);
           }
         }
         return antwort(erg, fehlerStatus(erg));
@@ -146,29 +126,22 @@ export class EthRaum extends DurableObject {
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (e) { /* alt */ }
   }
 
-  async meta() {
-    const m = await this.ctx.storage.get('meta');
-    if (!m || Date.now() >= m.laeuftAb) return null;
-    return m;
-  }
-  async laden() {
-    const meta = await this.meta();
-    if (!meta) return null;
+  /* Die Liste entsteht beim ersten Zugriff (kein Raumcode, kein Start am Beamer). */
+  async laden(raum, dauerMs) {
+    let meta = await this.ctx.storage.get('meta');
+    const jetzt = Date.now();
+    if (meta && jetzt >= meta.laeuftAb) { await this.ctx.storage.deleteAll(); meta = null; }
+    if (!meta) {
+      if (!raum) return null;
+      meta = { raum, angelegt: jetzt, laeuftAb: jetzt + (dauerMs || 960 * 60000) };
+      await this.ctx.storage.put('meta', meta);
+      await this.ctx.storage.put('stand', R.neuerStand());
+      await this.ctx.storage.setAlarm(meta.laeuftAb);
+    }
     const st = (await this.ctx.storage.get('stand')) || R.neuerStand();
     return { meta, st };
   }
   async sichern(st) { await this.ctx.storage.put('stand', st); }
-
-  async anlegen(raum, schluessel, dauerMs) {
-    if (await this.meta()) return { ok: false, grund: 'belegt' };
-    await this.ctx.storage.deleteAll();
-    const jetzt = Date.now();
-    const meta = { raum, schluessel, angelegt: jetzt, laeuftAb: jetzt + dauerMs };
-    await this.ctx.storage.put('meta', meta);
-    await this.ctx.storage.put('stand', R.neuerStand());
-    await this.ctx.storage.setAlarm(meta.laeuftAb);
-    return { ok: true, laeuftAb: meta.laeuftAb };
-  }
 
   online() {
     const s = new Set();
@@ -209,14 +182,15 @@ export class EthRaum extends DurableObject {
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
     const url = new URL(request.url);
-    const d = await this.laden();
+    const raum = url.searchParams.get('raum') || '';
+    const d = await this.laden(raum, lebensdauerMs(this.env));
     if (!d) return new Response('unbekannt', { status: 404 });
-    const schluessel = url.searchParams.get('schluessel');
+    const lehrer = url.searchParams.get('lehrer') === '1';
     const id = url.searchParams.get('geraeteId') || '';
-    if (schluessel ? !gleich(d.meta.schluessel, schluessel) : !ID_MUSTER.test(id)) return new Response('ungültig', { status: 403 });
-    if (!schluessel && d.st.entfernt[id]) return new Response('entfernt', { status: 410 });
+    if (!lehrer && !ID_MUSTER.test(id)) return new Response('ungültig', { status: 403 });
+    if (!lehrer && d.st.entfernt[id]) return new Response('entfernt', { status: 410 });
     const [client, server] = Object.values(new WebSocketPair());
-    if (schluessel) {
+    if (lehrer) {
       this.ctx.acceptWebSocket(server, ['lehrer']);
       server.serializeAttachment({ rolle: 'lehrer' });
       senden(server, R.beamerAnsicht(d.st, Date.now(), this.online()));
@@ -242,26 +216,23 @@ export class EthRaum extends DurableObject {
   async webSocketClose(ws, code) { try { ws.close(code === 1005 ? 1000 : code, 'tschüss'); } catch (e) { /* zu */ } this.planen(null); }
   async webSocketError() { this.planen(null); }
 
-  async stand(schluessel) {
-    const d = await this.laden();
-    if (!d) return { ok: false, grund: 'unbekannt' };
-    if (!gleich(d.meta.schluessel, schluessel)) return { ok: false, grund: 'schluessel' };
+  async stand(raum, dauer) {
+    const d = await this.laden(raum, dauer);
     return R.beamerAnsicht(d.st, Date.now(), this.online());
   }
 
-  async zustand(id) {
-    const d = await this.laden();
-    if (!d) return { ok: false, grund: 'unbekannt' };
+  async zustand(raum, dauer, id) {
+    const d = await this.laden(raum, dauer);
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
+    if (!d.st.personen[id]) return { ok: false, grund: 'unbekannt' };   // z. B. nach „Liste leeren“ → Handy meldet sich neu an
     const neu = !this.online().has(id);
     this.abfragen.set(id, Date.now());
     if (neu) this.planen(null);
     return R.handyAnsicht(d.st, id, Date.now());
   }
 
-  async anmelden(id, name, bestaetigt) {
-    const d = await this.laden();
-    if (!d) return { ok: false, grund: 'unbekannt' };
+  async anmelden(raum, dauer, id, name, bestaetigt) {
+    const d = await this.laden(raum, dauer);
     const erg = R.anmelden(d.st, id, name, bestaetigt, Date.now());
     if (!erg.ok) return erg;
     await this.sichern(d.st);
@@ -269,26 +240,25 @@ export class EthRaum extends DurableObject {
     return { ...R.handyAnsicht(d.st, erg.geraeteId, Date.now()), geraeteId: erg.geraeteId };
   }
 
-  async melden(id, m) {
-    const d = await this.laden();
-    if (!d) return { ok: false, grund: 'unbekannt' };
+  async melden(raum, dauer, id, m) {
+    const d = await this.laden(raum, dauer);
     if (d.st.entfernt[id]) return { ok: false, grund: 'entfernt' };
+    if (!d.st.personen[id]) return { ok: false, grund: 'unbekannt' };
     if (!R.melden(d.st, id, m, Date.now())) return { ok: false, grund: 'ungueltig' };
     await this.sichern(d.st);
     this.planen(null);
     return { ok: true };
   }
 
-  async lehrer(schluessel, m) {
-    const d = await this.laden();
-    if (!d) return { ok: false, grund: 'unbekannt' };
-    if (!gleich(d.meta.schluessel, schluessel)) return { ok: false, grund: 'schluessel' };
+  async lehrer(raum, dauer, m) {
+    const d = await this.laden(raum, dauer);
     const typ = String(m.typ || '');
-    if (!['medaille', 'entfernen', 'abfrage'].includes(typ)) return { ok: false, grund: 'ungueltig' };
+    if (!['medaille', 'entfernen', 'leeren', 'abfrage'].includes(typ)) return { ok: false, grund: 'ungueltig' };
     const k = { typ, id: String(m.id || ''), keine: m.keine === true };
     if (!R.lehrer(d.st, k)) return { ok: false, grund: 'ungueltig' };
     if (typ !== 'abfrage') await this.sichern(d.st);
     if (typ === 'entfernen') for (const ws of this.ctx.getWebSockets('tn:' + k.id)) { try { ws.close(4010, 'entfernt'); } catch (e) { /* zu */ } }
+    if (typ === 'leeren') for (const ws of this.ctx.getWebSockets('tn')) { try { ws.close(4004, 'geleert'); } catch (e) { /* zu */ } }
     if (typ === 'entfernen') this.planen('alle');
     return R.beamerAnsicht(d.st, Date.now(), this.online());
   }

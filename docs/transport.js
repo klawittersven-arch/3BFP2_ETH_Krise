@@ -34,8 +34,8 @@ function lokal(kennung) {
     senden: (weg, k) => new Promise((ok) => { nr++; warten.set(nr, (m) => ok({ status: m.status, d: m.d })); post({ typ: 'senden', nr, weg, k }); }),
     verbinden: (o) => {
       empfaenger = (d) => { if (d && d.ok === false) { if (o.onFehler) o.onFehler(d.grund); return; } if (o.onStatus) o.onStatus(true); o.onStand(d); };
-      post({ typ: 'verbinden', raum: o.raum, geraeteId: o.geraeteId || null, lehrer: !!o.schluessel });
-      return { jetzt: () => Date.now(), neu: () => post({ typ: 'verbinden', raum: o.raum, geraeteId: o.geraeteId || null, lehrer: !!o.schluessel }), stopp: () => { empfaenger = null; } };
+      post({ typ: 'verbinden', raum: o.raum, geraeteId: o.geraeteId || null, lehrer: !!o.lehrer });
+      return { jetzt: () => Date.now(), neu: () => post({ typ: 'verbinden', raum: o.raum, geraeteId: o.geraeteId || null, lehrer: !!o.lehrer }), stopp: () => { empfaenger = null; } };
     },
   };
 }
