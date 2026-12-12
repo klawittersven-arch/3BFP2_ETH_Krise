@@ -15,6 +15,7 @@ let verbindung = null;
 let menue = null;
 let leerenFragen = false;
 let countdownZiel = null;
+let verbindungsStatus = 'verbinde';
 
 const el = (tag, klasse, text) => {
   const e = document.createElement(tag);
@@ -55,6 +56,7 @@ if (!KLASSE) {
       }
     },
     beiStatus: (status) => {
+      verbindungsStatus = status;
       const p = document.getElementById('ab-verbindung');
       if (p) p.className = `punkt ${status}`;
     },
@@ -109,7 +111,7 @@ function seitenleiste() {
   const seite = el('aside', 'ab-seite');
   const kopf = el('div', 'ab-karte');
   const titel = el('h2');
-  titel.append(el('span', null, `Krisen-Arena · ${KLASSEN[KLASSE]} `), Object.assign(el('span', 'punkt'), { id: 'ab-verbindung' }));
+  titel.append(el('span', null, `Krisen-Arena · ${KLASSEN[KLASSE]} `), Object.assign(el('span', `punkt ${verbindungsStatus}`), { id: 'ab-verbindung' }));
   kopf.append(titel);
   const qr = el('div', 'ab-qr');
   qr.innerHTML = qrSvg(handyUrl());
