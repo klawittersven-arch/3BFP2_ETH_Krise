@@ -421,7 +421,7 @@ function enthuelle() {
 }
 
 function zeigeUeberraschung() {
-  info('🎉', 'Überraschung!', 'Heute gibt es kein Quiz – sondern ein Spiel! Zuerst eine kurze Übung: Treffen Sie die Zielscheibe.', {
+  info('🎉', 'Überraschung!', 'Es gibt heute kein Abschlussquiz! Stattdessen treten Sie gleich in einem Artillerie-Spiel gegen Ihre Mitschülerinnen und Mitschüler an. Wer die meisten Siege holt, gewinnt das Spiel!\n\nZuerst eine kurze Übung: Treffen Sie die Zielscheibe.', {
     text: 'Zur Übung 🎯',
     aktion: () => {
       vollbildAn();

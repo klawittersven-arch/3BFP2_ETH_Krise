@@ -54,7 +54,7 @@ Ablauf:
 2. **Code-Schloss:** für die 10 Chat-Nachrichten aus Aufgabe 1 je einen Buchstaben antippen (G · D · V · K · –).
    Rückmeldung nur „x von 10 richtig“, nach einem Fehlversuch 10 Sekunden warten. Vertretbare Antworten zählen auch
    (Liste `SCHLOSS` in `worker/src/arena.js`).
-3. **Übung:** Nach dem Schloss kommt „Überraschung! … ein Spiel“ und eine Übung ohne Zeitlimit: eine große Zielscheibe treffen
+3. **Übung:** Nach dem Schloss kommt „Überraschung! Es gibt heute kein Abschlussquiz! Stattdessen … Artillerie-Spiel …“ und eine Übung ohne Zeitlimit: eine große Zielscheibe treffen
    (steht wie ein Gegner auf der Karte, schießt nicht zurück; Tipps wie „zu kurz – mehr Kraft“). Erst nach dem Treffer geht es in die Lobby.
 4. **Lobby:** Sobald 2 oder mehr warten, startet nach 5 Sekunden eine Runde – bis zu 4 Panzer je Map, mehrere Maps gleichzeitig.
    Wer gerade spielt, steigt nicht in laufende Runden ein. Wer **15 Sekunden allein** wartet, spielt gegen den einfachen Computergegner **„CPU“**
