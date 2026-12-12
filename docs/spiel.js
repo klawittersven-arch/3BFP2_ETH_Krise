@@ -13,7 +13,7 @@ export function mischen(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i-
 
 /* ===================== Personen ===================== */
 
-/* Gleicher Name (ohne Groß-/Kleinschreibung) schon im Raum → Rückfrage „Sind Sie das?“.
+/* Gleicher Name (ohne Groß-/Kleinschreibung) heute schon in der Klassenliste → Rückfrage „Sind Sie das?“.
  * Mit bestaetigt übernimmt das Gerät den vorhandenen Eintrag (z. B. anderes Handy oder anderer Browser). */
 export function anmelden(st, id, name, bestaetigt, jetzt) {
   if (st.entfernt[id]) return { ok: false, grund: 'entfernt' };
