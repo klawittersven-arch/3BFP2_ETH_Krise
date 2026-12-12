@@ -1,7 +1,7 @@
-/* ETH · Quiz „Krise und Glaube“ – Handy der Schülerinnen und Schüler (QR-Code auf dem Arbeitsblatt).
- * Anmeldung mit Raumcode (steht am Beamer) und Vorname; danach direkt das Quiz (eth-quiz.js). */
+/* ETH · Handy-Quiz der Schülerinnen und Schüler (QR-Code auf dem Arbeitsblatt).
+ * Anmeldung mit Raumcode (steht am Beamer) und Vorname; danach direkt das Quiz (eth-quiz.js, ?quiz=glaube für das zweite). */
 import { transport } from './transport.js';
-import { ethZeigen } from './eth-quiz.js';
+import { ethZeigen, ETH, QUIZ_ID } from './eth-quiz.js';
 
 const C = window.CONFIG;
 const T = transport();
@@ -89,7 +89,7 @@ function anmeldung(fehler) {
   } });
   app.innerHTML = '';
   app.appendChild(el('section', { class: 'karte' }, [
-    el('h1', { text: 'Krise und Glaube – Quiz' }),
+    el('h1', { text: ETH.titel }),
     el('p', { text: 'ETH · Quiz ohne Unterlagen' }),
     urlRaum ? null : el('label', { for: 'raum', text: 'Raumcode (steht am Beamer)' }), urlRaum ? null : raumFeld,
     el('label', { for: 'vor', text: 'Ihr Vorname' }), vor,
@@ -111,7 +111,7 @@ function verbinden() {
     },
     onStatus: (v) => { s.verbunden = v; leisteZeigen(); },
     onFehler: (g) => {
-      try { localStorage.removeItem(SPEICHER); localStorage.removeItem(SPEICHER + '-eth'); } catch (e) { /* egal */ }
+      try { localStorage.removeItem(SPEICHER); localStorage.removeItem(SPEICHER + '-' + QUIZ_ID); } catch (e) { /* egal */ }
       anmeldung(g === 'entfernt' ? 'Sie wurden von der Lehrkraft entfernt.' : 'Die Stunde ist beendet oder der Raum ist abgelaufen. Scannen Sie den QR-Code neu und geben Sie den Raumcode vom Beamer ein.');
     },
   });
@@ -128,7 +128,7 @@ function zeigen() {
   leisteZeigen();
   if (s.gestartet) return;   // Quiz läuft weiter, auch wenn neue Stände vom Server kommen
   s.gestartet = true;
-  ethZeigen({ app, el, melden, lesezeit, mischen, schluessel: SPEICHER + '-eth' });
+  ethZeigen({ app, el, melden, lesezeit, mischen, schluessel: SPEICHER + '-' + QUIZ_ID });
 }
 
 /* ---------- Start ---------- */

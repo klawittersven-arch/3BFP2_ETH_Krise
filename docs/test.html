@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Testseite – Krise und Glaube (Beamer + 4 Handys)</title>
+<title>Testseite – ETH-Quiz (Beamer + 4 Handys)</title>
 <style>
   body{margin:0;font-family:"Segoe UI",Calibri,Arial,sans-serif;background:#DDE3EA;color:#1E2B33}
   header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:#1F4E78;color:#fff}
@@ -20,8 +20,8 @@
 </head>
 <body>
 <header>
-  <h1>🧪 Testseite „Krise und Glaube“</h1>
-  <p>Alles läuft nur in diesem Browser – kein Server, keine echten Daten. Links der Beamer, rechts vier Handys (zum Ausprobieren selbst antippen).</p>
+  <h1>🧪 Testseite ETH-Quiz</h1>
+  <p>Alles läuft nur in diesem Browser – kein Server, keine echten Daten. Links der Beamer, rechts vier Handys (zum Ausprobieren selbst antippen). Quiz „Krise erkennen“: test.html · Quiz „Glaube und TEAM“: test.html?quiz=glaube</p>
 </header>
 <div class="flaeche">
   <iframe class="beamer" id="beamer" src="beamer.html?test=b"></iframe>
@@ -32,6 +32,10 @@
     <div class="handy"><b>Handy 4 (Mira – gleicher Name)</b><iframe src="index.html?test=4&name=Mira&raum=0000"></iframe></div>
   </div>
 </div>
+<script>
+// ?quiz=glaube an Beamer und Handys weitergeben
+(function () { const q = new URLSearchParams(location.search).get('quiz'); if (!q) return; for (const f of document.querySelectorAll('iframe')) f.src = f.getAttribute('src') + '&quiz=' + encodeURIComponent(q); })();
+</script>
 <script type="module">
 import * as S from './spiel.js';
 // Die Testseite spielt den Worker: ein Stand im Speicher, Nachrichten der Rahmen per postMessage.

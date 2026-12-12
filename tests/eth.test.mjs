@@ -9,23 +9,32 @@ const W = await import('../worker/src/index.js');
 let ok = 0, nok = 0;
 const pruefe = (b, t) => { if (b) ok++; else { nok++; console.log('  ✗ ' + t); } };
 
-/* ---------- Inhalte ---------- */
-const schritte = [];
-for (const a of E.ETH.aufgaben) for (const s of a.kette || [a]) schritte.push(s);
-pruefe(schritte.length === E.schritteZaehlen(), 'Zahl der Schritte');
-pruefe(schritte.length >= 15 && schritte.length <= 40, 'zwischen 15 und 40 Schritten (' + schritte.length + ')');
-pruefe(new Set(schritte.map((s) => s.id)).size === schritte.length, 'Kennungen eindeutig');
-for (const s of schritte) {
-  pruefe(/^[a-z0-9_]{1,20}$/.test(s.id), s.id + ': Kennung passt zur Meldung');
-  pruefe(Array.isArray(s.optionen) && s.optionen.length >= 2 && s.optionen.length <= 5, s.id + ': 2–5 Antworten');
-  pruefe(Number.isInteger(s.loesung) && s.loesung >= 0 && s.loesung < s.optionen.length, s.id + ': Lösung gültig');
-  pruefe(typeof s.warum === 'string' && s.warum.length > 10, s.id + ': Erklärung vorhanden');
-  pruefe(!!E.ETH_NAMEN[s.id], s.id + ': Name für „Häufige Fehler“');
+/* ---------- Inhalte (beide Quizze) ---------- */
+pruefe(E.QUIZ_ID === 'krise' && E.ETH === E.QUIZZE.krise, 'ohne Parameter: Quiz „krise“');
+pruefe(E.quizId('?quiz=glaube') === 'glaube' && E.quizId('?quiz=quatsch') === 'krise', 'Quiz-Wahl über ?quiz=');
+const alleIds = [];
+for (const [qid, q] of Object.entries(E.QUIZZE)) {
+  const schritte = [];
+  for (const a of q.aufgaben) for (const s of a.kette || [a]) schritte.push(s);
+  alleIds.push(...schritte.map((s) => s.id));
+  pruefe(schritte.length === E.schritteZaehlen(q), qid + ': Zahl der Schritte');
+  pruefe(schritte.length >= 10 && schritte.length <= 40, qid + ': zwischen 10 und 40 Schritten (' + schritte.length + ')');
+  pruefe(typeof q.titel === 'string' && typeof q.fertigText === 'string', qid + ': Titel und Abschlusstext');
+  for (const s of schritte) {
+    pruefe(/^[a-z0-9_]{1,20}$/.test(s.id), s.id + ': Kennung passt zur Meldung');
+    pruefe(Array.isArray(s.optionen) && s.optionen.length >= 2 && s.optionen.length <= 5, s.id + ': 2–5 Antworten');
+    pruefe(Number.isInteger(s.loesung) && s.loesung >= 0 && s.loesung < s.optionen.length, s.id + ': Lösung gültig');
+    pruefe(typeof s.warum === 'string' && s.warum.length > 10, s.id + ': Erklärung vorhanden');
+    pruefe(!!E.ETH_NAMEN[s.id], s.id + ': Name für „Häufige Fehler“');
+  }
 }
-pruefe(E.ETH.aufgaben.some((a) => a.kette), 'Ketten (Ressource/Belastung → Frage) vorhanden');
-pruefe(schritte.filter((s) => s.id.startsWith('kw')).some((s) => s.loesung === 0) && schritte.filter((s) => s.id.startsWith('kw')).some((s) => s.loesung === 1), 'Krisen- und Warnzeichen gemischt');
-const team = schritte.find((s) => s.optionen.some((o) => /^T – Trost/.test(o)));
-pruefe(team && team.optionen.slice(0, 4).join('|') === 'T – Trost|E – Entscheidung|A – Angst|M – Medizin', 'TEAM-Knöpfe in der Reihenfolge T, E, A, M');
+pruefe(new Set(alleIds).size === alleIds.length, 'Kennungen über beide Quizze eindeutig');
+const krise = E.QUIZZE.krise.aufgaben, glaube = E.QUIZZE.glaube.aufgaben;
+pruefe(krise.filter((s) => s.id && s.id.startsWith('kw')).some((s) => s.loesung === 0) && krise.filter((s) => s.id && s.id.startsWith('kw')).some((s) => s.loesung === 1), 'Krise: Krisen- und Warnzeichen gemischt');
+pruefe(!krise.some((a) => a.kette) && !JSON.stringify(krise).includes('TEAM'), 'Krise: keine TEAM-Fragen');
+pruefe(glaube.some((a) => a.kette), 'Glaube: Ketten (Ressource/Belastung → Frage) vorhanden');
+const teamSchritt = glaube.flatMap((a) => a.kette || [a]).find((s) => s.optionen.some((o) => /^T – Trost/.test(o)));
+pruefe(teamSchritt && teamSchritt.optionen.slice(0, 4).join('|') === 'T – Trost|E – Entscheidung|A – Angst|M – Medizin', 'TEAM-Knöpfe in der Reihenfolge T, E, A, M');
 
 /* ---------- Anmeldung (Vorname reicht, gleicher Name → Rückfrage) ---------- */
 const st = S.neuerStand();

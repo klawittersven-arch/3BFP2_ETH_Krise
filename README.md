@@ -1,21 +1,22 @@
-# ETH · Quiz „Krise und Glaube“ (3BFP2, 2. Ausbildungsjahr)
+# ETH · Handy-Quizze „Krise erkennen“ und „Glaube und TEAM“ (3BFP2, 2. Ausbildungsjahr)
 
-Handy-Quiz als Abschlussaufgabe zum Arbeitsblatt **„Krise erkennen – Glauben einschätzen“** (ETH/REK, Karoline-Breitinger-Schule).
-Die SuS scannen den QR-Code auf dem AB, geben den Raumcode vom Beamer und ihren Vornamen ein und lösen 23 kurze Antipp-Aufgaben ohne Unterlagen:
+Handy-Quizze als Abschlussaufgabe auf zwei Arbeitsblättern (ETH/REK, Karoline-Breitinger-Schule).
+Die SuS scannen den QR-Code auf dem AB, geben den Raumcode vom Beamer und ihren Vornamen ein und lösen kurze Antipp-Aufgaben ohne Unterlagen.
 
-- Krisenzeichen oder Warnzeichen?
-- Ressource oder Belastung – und welche **TEAM**-Frage passt? (T – Trost · E – Entscheidung · A – Angst · M – Medizin, immer in dieser Reihenfolge)
-- alte Prüffrage → TEAM-Frage, Alkohol, kurze Wiederholung (Schuchardt, normativ/nicht-normativ, Oser/Gmünder, Notfallseelsorge)
+| Quiz | AB | Inhalt |
+|---|---|---|
+| **Krise erkennen** (14 Fragen) | „Krise erkennen“ | Krisenzeichen oder Warnzeichen? · Alkohol · Was tun Pflegende bei Warnzeichen? · Wiederholung Schuchardt, normativ/nicht-normativ, religiöse und nicht-religiöse Hilfen, Notfallseelsorge |
+| **Glaube und TEAM** (16 Schritte) | „Glauben einschätzen – TEAM“ | Ressource oder Belastung – und welche **TEAM**-Frage? (T – Trost · E – Entscheidung · A – Angst · M – Medizin) · alte Prüffrage → TEAM · Wiederholung Oser/Gmünder, religiöse Biografie |
 
 Reihenfolge zufällig, 3 Herzen; ohne Herzen 15 Sekunden Lesepause, dann beginnt das Quiz von vorn.
 
 ## Adressen
 
-| Wofür | Adresse |
-|---|---|
-| Handy (QR-Code auf dem AB) | https://eth-krise.klawittersven.workers.dev/ |
-| Beamer (nur Lehrkraft) | https://eth-krise.klawittersven.workers.dev/beamer.html |
-| Testseite (Beamer + 4 Handys, ohne Server) | https://eth-krise.klawittersven.workers.dev/test.html |
+| Wofür | Quiz „Krise erkennen“ | Quiz „Glaube und TEAM“ |
+|---|---|---|
+| Handy (QR-Code auf dem AB) | https://eth-krise.klawittersven.workers.dev/ | https://eth-krise.klawittersven.workers.dev/?quiz=glaube |
+| Beamer (nur Lehrkraft) | https://eth-krise.klawittersven.workers.dev/beamer.html | https://eth-krise.klawittersven.workers.dev/beamer.html?quiz=glaube |
+| Testseite (Beamer + 4 Handys, ohne Server) | https://eth-krise.klawittersven.workers.dev/test.html | https://eth-krise.klawittersven.workers.dev/test.html?quiz=glaube |
 
 ## Beamer
 
@@ -38,7 +39,7 @@ Gespeichert werden nur eine Zufalls-Geräte-ID, der Vorname (ggf. mit Anfangsbuc
 
 | Datei | Inhalt |
 |---|---|
-| `docs/eth-quiz.js` | Aufgaben, Erklärungen, Ablauf am Handy |
+| `docs/eth-quiz.js` | beide Quizze (Aufgaben, Erklärungen), Ablauf am Handy |
 | `docs/index.html`, `docs/handy.js` | Handy-Seite (Anmeldung, Quiz) |
 | `docs/beamer.html`, `docs/beamer.js` | Beamer-Seite |
 | `docs/spiel.js` | Spielstand eines Raums (Worker und Testseite) |

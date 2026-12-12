@@ -1,65 +1,101 @@
-/* ETH (2. AJ) · Abschluss-Quiz „Krise und Glaube“ – Handy (QR-Code auf dem AB „Krise erkennen – Glauben einschätzen“).
- * Schnell-Quiz zum Antippen: Krisenzeichen oder Warnzeichen? · Ressource oder Belastung – und welche TEAM-Frage? ·
- * alte Prüffrage → neue Frage · Alkohol · Wiederholung (Schuchardt, normativ, Oser/Gmünder, Notfallseelsorge).
+/* ETH (2. AJ) · Handy-Quizze zu „Krise“ und „Glaube“ (QR-Code auf den Arbeitsblättern).
+ *   krise  (Standard, ohne Parameter) – AB „Krise erkennen“: Krisenzeichen oder Warnzeichen? · Alkohol · Was tun? ·
+ *          Wiederholung Schuchardt, normativ/nicht-normativ, Hilfen, Notfallseelsorge
+ *   glaube (?quiz=glaube) – AB „Glauben einschätzen – TEAM“: Ressource oder Belastung – und welche TEAM-Frage? ·
+ *          alte Prüffrage → TEAM · Wiederholung Oser/Gmünder, religiöse Biografie
  * Reihenfolge zufällig (Ketten bleiben zusammen). 3 Herzen; ohne Herzen 15 s Lesepause, dann Neustart.
  * Antworten erst nach kurzer Lesezeit möglich. Fortschritt geht an den Beamer (teil: 'eth'). */
 
 const KW = ['Krisenzeichen', 'Warnzeichen'];
 const RB = ['Ressource 💪', 'Belastung ⚠️'];
+const HILFE = ['religiöse Hilfe', 'nicht-religiöse Hilfe'];
+const PHASEN = ['Aggression', 'Verhandlung', 'Depression', 'Annahme'];
+const STUFEN = ['Stufe 1 – deus ex machina', 'Stufe 2 – do ut des', 'Stufe 3 – Deismus oder Atheismus', 'Stufe 4 – Sinn / Heilsplan'];
 // Merkwort TEAM – immer in dieser Reihenfolge: Trost · Entscheidung · Angst · Medizin
 const TEAM = ['T – Trost', 'E – Entscheidung', 'A – Angst', 'M – Medizin'];
 
-export const ETH = {
-  titel: 'Krise und Glaube – Quiz',
-  herzen: 3,
-  pauseSek: 15,
-  aufgaben: [
-    // Krisenzeichen oder Warnzeichen?
-    { id: 'kw1', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich schlafe seit dem Unfall kaum noch.“', optionen: KW, loesung: 0, warum: 'Schlafstörungen sind ein Krisenzeichen (Körper).' },
-    { id: 'kw2', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich trinke jeden Abend viel. Sonst halte ich es nicht aus.“', optionen: KW, loesung: 1, warum: 'Viel Alkohol, um nichts mehr zu fühlen, ist ein Warnzeichen: sofort im Team melden.' },
-    { id: 'kw3', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich kann an nichts anderes mehr denken.“', optionen: KW, loesung: 0, warum: 'Das ist der Tunnelblick – ein Krisenzeichen (Denken).' },
-    { id: 'kw4', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Es wäre besser, wenn ich nicht mehr da wäre.“', optionen: KW, loesung: 1, warum: 'Der Mensch will nicht mehr leben – ein Warnzeichen: ernst nehmen, nicht allein lassen, sofort im Team melden.' },
-    { id: 'kw5', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich treffe niemanden mehr.“', optionen: KW, loesung: 0, warum: 'Rückzug ist ein Krisenzeichen (Verhalten).' },
-    { id: 'kw6', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich habe mich selbst verletzt.“', optionen: KW, loesung: 1, warum: 'Sich selbst verletzen ist ein Warnzeichen: sofort im Team melden.' },
-    // Ressource oder Belastung – und welche Frage? (Ketten aus zwei Schritten)
-    { kette: [
-      { id: 'rb1', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Wenn ich bete, werde ich ruhig.“', optionen: RB, loesung: 0, warum: 'Das Gebet beruhigt – der Glaube hilft. Er ist eine Ressource.' },
-      { id: 'rb1f', frage: 'Welche TEAM-Frage passt?', text: '„Wenn ich bete, werde ich ruhig.“', optionen: TEAM, loesung: 0, warum: 'T – Trost: Der Glaube gibt Trost und Kraft.' },
-    ] },
-    { kette: [
-      { id: 'rb2', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Gott straft mich, weil ich etwas falsch gemacht habe.“', optionen: RB, loesung: 1, warum: 'Der Glaube macht Angst und Schuldgefühle. Er ist eine Belastung.' },
-      { id: 'rb2f', frage: 'Welche TEAM-Frage passt?', text: '„Gott straft mich, weil ich etwas falsch gemacht habe.“', optionen: TEAM, loesung: 2, warum: 'A – Angst: Der Glaube macht Angst und Schuldgefühle.' },
-    ] },
-    { kette: [
-      { id: 'rb3', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Ich lasse das Insulin weg. Wenn ich fest glaube, macht Gott mich gesund.“', optionen: RB, loesung: 1, warum: 'Ohne Insulin droht Lebensgefahr. Der Glaube ist hier eine Belastung.' },
-      { id: 'rb3f', frage: 'Welche TEAM-Frage passt?', text: '„Ich lasse das Insulin weg. Wenn ich fest glaube, macht Gott mich gesund.“', optionen: TEAM, loesung: 3, warum: 'M – Medizin: Der Glaube passt nicht zur medizinischen Behandlung – er hält davon ab.' },
-    ] },
-    { kette: [
-      { id: 'rb4', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Meine Gemeinde sagt, ich darf nicht ins Krankenhaus.“', optionen: RB, loesung: 1, warum: 'Andere machen Druck. Der Glaube ist hier eine Belastung.' },
-      { id: 'rb4f', frage: 'Welche TEAM-Frage passt?', text: '„Meine Gemeinde sagt, ich darf nicht ins Krankenhaus.“', optionen: TEAM, loesung: 1, warum: 'E – Entscheidung: Der Mensch entscheidet nicht selbst – andere machen Druck.' },
-    ] },
-    { kette: [
-      { id: 'rb5', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Ich faste im Ramadan. Das habe ich mit meiner Ärztin abgesprochen.“', optionen: RB, loesung: 0, warum: 'Glaube und Therapie passen zusammen. Der Glaube ist eine Ressource.' },
-      { id: 'rb5f', frage: 'Welche TEAM-Frage passt?', text: '„Ich faste im Ramadan. Das habe ich mit meiner Ärztin abgesprochen.“', optionen: TEAM, loesung: 3, warum: 'M – Medizin: Der Glaube passt zur medizinischen Behandlung.' },
-    ] },
-    // Alte Prüffrage → neue Frage
-    { id: 'pf1', frage: 'Aus acht Prüffragen wurden die vier TEAM-Fragen. Wohin gehört die alte Prüffrage?', text: 'alte Prüffrage: „Nebenwirkungen“', optionen: TEAM.concat(['fällt weg']), loesung: 2, warum: 'A – Angst: Belastende „Nebenwirkungen“ des Glaubens sind Angst oder Schuld.' },
-    { id: 'pf2', frage: 'Aus acht Prüffragen wurden die vier TEAM-Fragen. Wohin gehört die alte Prüffrage?', text: 'alte Prüffrage: „Dosis“', optionen: TEAM.concat(['fällt weg']), loesung: 4, warum: '„Dosis“ fällt weg – sie passt nicht gut zum Glauben.' },
-    // Alkohol
-    { id: 'al1', frage: 'Warum ist Alkohol in einer Krise keine gute Hilfe?', text: 'Wählen Sie die beste Begründung.', optionen: ['Er betäubt die Gefühle nur kurz – die Krise wird nicht bearbeitet.', 'Er macht müde – deshalb schläft man zu viel.', 'Er ist zu teuer.'], loesung: 0, warum: 'Das Problem bleibt, man bleibt in der Krise stecken. Es droht Abhängigkeit.', mischen: true },
-    // Wiederholung
-    { id: 'wd1', frage: 'Welche Phase nach Erika Schuchardt?', text: '„Warum gerade ich? Wer ist schuld?“', optionen: ['Aggression', 'Verhandlung', 'Depression', 'Annahme'], loesung: 0, warum: 'Wut und Vorwürfe: Phase 3 Aggression im Durchgangsstadium.' },
-    { id: 'wd2', frage: 'Normative oder nicht-normative Krise?', text: 'Ein schwerer Unfall', optionen: ['normative Krise', 'nicht-normative Krise'], loesung: 1, warum: 'Ein Unfall kommt plötzlich und unerwartet – eine nicht-normative Krise.' },
-    { id: 'wd3', frage: 'Welche Stufe nach Oser und Gmünder?', text: '„Ich spende Geld, damit Gott mich gesund macht.“', optionen: ['Stufe 1 – deus ex machina', 'Stufe 2 – do ut des', 'Stufe 3 – Deismus oder Atheismus'], loesung: 1, warum: '„Ich gebe, damit du gibst“ – Stufe 2, do ut des.' },
-    { id: 'wd4', frage: 'Wen können Pflegende nach einem schweren Notfall für Angehörige rufen – egal welche Religion?', text: 'Hilfe nach dem Notfall', optionen: ['die Notfallseelsorge (PSNV) über die Leitstelle', 'nur den Pfarrer der eigenen Gemeinde', 'niemanden – das ist Privatsache'], loesung: 0, warum: 'Die Notfallseelsorge hilft allen, unabhängig von der Religion. Man erreicht sie über die Leitstelle (112).', mischen: true },
-  ],
+export const QUIZZE = {
+  krise: {
+    titel: 'Krise erkennen – Quiz',
+    fertigText: 'Sie erkennen Krisenzeichen und Warnzeichen und wissen, was Pflegende bei Warnzeichen tun.',
+    herzen: 3,
+    pauseSek: 15,
+    aufgaben: [
+      // Krisenzeichen oder Warnzeichen?
+      { id: 'kw1', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich schlafe seit dem Unfall kaum noch.“', optionen: KW, loesung: 0, warum: 'Schlafstörungen sind ein Krisenzeichen (Körper).' },
+      { id: 'kw2', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich trinke jeden Abend viel. Sonst halte ich es nicht aus.“', optionen: KW, loesung: 1, warum: 'Viel Alkohol, um nichts mehr zu fühlen, ist ein Warnzeichen: sofort im Team melden.' },
+      { id: 'kw3', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich kann an nichts anderes mehr denken.“', optionen: KW, loesung: 0, warum: 'Das ist der Tunnelblick – ein Krisenzeichen (Denken).' },
+      { id: 'kw4', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Es wäre besser, wenn ich nicht mehr da wäre.“', optionen: KW, loesung: 1, warum: 'Der Mensch will nicht mehr leben – ein Warnzeichen: ernst nehmen, nicht allein lassen, sofort im Team melden.' },
+      { id: 'kw5', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich treffe niemanden mehr.“', optionen: KW, loesung: 0, warum: 'Rückzug ist ein Krisenzeichen (Verhalten).' },
+      { id: 'kw6', frage: 'Krisenzeichen oder Warnzeichen?', text: '„Ich habe mich selbst verletzt.“', optionen: KW, loesung: 1, warum: 'Sich selbst verletzen ist ein Warnzeichen: sofort im Team melden.' },
+      // Alkohol und Warnzeichen
+      { id: 'al1', frage: 'Warum ist Alkohol in einer Krise keine gute Hilfe?', text: 'Wählen Sie die beste Begründung.', optionen: ['Er betäubt die Gefühle nur kurz – die Krise wird nicht bearbeitet.', 'Er macht müde – deshalb schläft man zu viel.', 'Er ist zu teuer.'], loesung: 0, warum: 'Das Problem bleibt, man bleibt in der Krise stecken. Es droht Abhängigkeit.', mischen: true },
+      { id: 'pw1', frage: 'Eine Patientin sagt: „Es wäre besser, wenn ich nicht mehr da wäre.“ Was tun Pflegende?', text: 'Wählen Sie die richtige Reaktion.', optionen: ['ernst nehmen, nicht allein lassen, sofort im Team melden', 'sagen: „Das wird schon wieder.“', 'abwarten, ob sie es noch einmal sagt'], loesung: 0, warum: 'Bei Warnzeichen sofort handeln: ernst nehmen, nicht allein lassen, im Team melden – bei akuter Gefahr 112.', mischen: true },
+      // Wiederholung: Krise, Schuchardt, Hilfen, Notfallseelsorge
+      { id: 'wd1', frage: 'Welche Phase nach Erika Schuchardt?', text: '„Warum gerade ich? Wer ist schuld?“', optionen: PHASEN, loesung: 0, warum: 'Wut und Vorwürfe: Phase 3 Aggression im Durchgangsstadium.' },
+      { id: 'wd5', frage: 'Welche Phase nach Erika Schuchardt?', text: '„Es ist so. Ich kann damit leben.“', optionen: PHASEN, loesung: 3, warum: 'Der Mensch nimmt die Situation an: Phase 6 Annahme im Zielstadium.' },
+      { id: 'wd2', frage: 'Normative oder nicht-normative Krise?', text: 'Ein schwerer Unfall', optionen: ['normative Krise', 'nicht-normative Krise'], loesung: 1, warum: 'Ein Unfall kommt plötzlich und unerwartet – eine nicht-normative Krise.' },
+      { id: 'kh1', frage: 'Religiöse oder nicht-religiöse Hilfe?', text: 'ein Gespräch mit der Seelsorgerin', optionen: HILFE, loesung: 0, warum: 'Seelsorge ist eine religiöse Hilfe – sie begleitet in schweren Zeiten.' },
+      { id: 'kh2', frage: 'Religiöse oder nicht-religiöse Hilfe?', text: 'mit einer guten Freundin sprechen', optionen: HILFE, loesung: 1, warum: 'Gespräche mit vertrauten Menschen helfen allen – das ist eine nicht-religiöse Hilfe.' },
+      { id: 'wd4', frage: 'Wen können Pflegende nach einem schweren Notfall für Angehörige rufen – egal welche Religion?', text: 'Hilfe nach dem Notfall', optionen: ['die Notfallseelsorge (PSNV) über die Leitstelle', 'nur den Pfarrer der eigenen Gemeinde', 'niemanden – das ist Privatsache'], loesung: 0, warum: 'Die Notfallseelsorge hilft allen, unabhängig von der Religion. Man erreicht sie über die Leitstelle (112).', mischen: true },
+    ],
+  },
+  glaube: {
+    titel: 'Glaube und TEAM – Quiz',
+    fertigText: 'Sie können mit den TEAM-Fragen einschätzen, ob der Glaube hilft oder belastet.',
+    herzen: 3,
+    pauseSek: 15,
+    aufgaben: [
+      // Ressource oder Belastung – und welche Frage? (Ketten aus zwei Schritten)
+      { kette: [
+        { id: 'rb1', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Wenn ich bete, werde ich ruhig.“', optionen: RB, loesung: 0, warum: 'Das Gebet beruhigt – der Glaube hilft. Er ist eine Ressource.' },
+        { id: 'rb1f', frage: 'Welche TEAM-Frage passt?', text: '„Wenn ich bete, werde ich ruhig.“', optionen: TEAM, loesung: 0, warum: 'T – Trost: Der Glaube gibt Trost und Kraft.' },
+      ] },
+      { kette: [
+        { id: 'rb2', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Gott straft mich, weil ich etwas falsch gemacht habe.“', optionen: RB, loesung: 1, warum: 'Der Glaube macht Angst und Schuldgefühle. Er ist eine Belastung.' },
+        { id: 'rb2f', frage: 'Welche TEAM-Frage passt?', text: '„Gott straft mich, weil ich etwas falsch gemacht habe.“', optionen: TEAM, loesung: 2, warum: 'A – Angst: Der Glaube macht Angst und Schuldgefühle.' },
+      ] },
+      { kette: [
+        { id: 'rb3', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Ich lasse das Insulin weg. Wenn ich fest glaube, macht Gott mich gesund.“', optionen: RB, loesung: 1, warum: 'Ohne Insulin droht Lebensgefahr. Der Glaube ist hier eine Belastung.' },
+        { id: 'rb3f', frage: 'Welche TEAM-Frage passt?', text: '„Ich lasse das Insulin weg. Wenn ich fest glaube, macht Gott mich gesund.“', optionen: TEAM, loesung: 3, warum: 'M – Medizin: Der Glaube passt nicht zur medizinischen Behandlung – er hält davon ab.' },
+      ] },
+      { kette: [
+        { id: 'rb4', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Meine Gemeinde sagt, ich darf nicht ins Krankenhaus.“', optionen: RB, loesung: 1, warum: 'Andere machen Druck. Der Glaube ist hier eine Belastung.' },
+        { id: 'rb4f', frage: 'Welche TEAM-Frage passt?', text: '„Meine Gemeinde sagt, ich darf nicht ins Krankenhaus.“', optionen: TEAM, loesung: 1, warum: 'E – Entscheidung: Der Mensch entscheidet nicht selbst – andere machen Druck.' },
+      ] },
+      { kette: [
+        { id: 'rb5', frage: 'Ist der Glaube hier eine Ressource oder eine Belastung?', text: '„Ich faste im Ramadan. Das habe ich mit meiner Ärztin abgesprochen.“', optionen: RB, loesung: 0, warum: 'Glaube und Therapie passen zusammen. Der Glaube ist eine Ressource.' },
+        { id: 'rb5f', frage: 'Welche TEAM-Frage passt?', text: '„Ich faste im Ramadan. Das habe ich mit meiner Ärztin abgesprochen.“', optionen: TEAM, loesung: 3, warum: 'M – Medizin: Der Glaube passt zur medizinischen Behandlung.' },
+      ] },
+      // Alte Prüffrage → neue Frage
+      { id: 'pf1', frage: 'Aus acht Prüffragen wurden die vier TEAM-Fragen. Wohin gehört die alte Prüffrage?', text: 'alte Prüffrage: „Nebenwirkungen“', optionen: TEAM.concat(['fällt weg']), loesung: 2, warum: 'A – Angst: Belastende „Nebenwirkungen“ des Glaubens sind Angst oder Schuld.' },
+      { id: 'pf2', frage: 'Aus acht Prüffragen wurden die vier TEAM-Fragen. Wohin gehört die alte Prüffrage?', text: 'alte Prüffrage: „Dosis“', optionen: TEAM.concat(['fällt weg']), loesung: 4, warum: '„Dosis“ fällt weg – sie passt nicht gut zum Glauben.' },
+      // Wiederholung: Oser/Gmünder, religiöse Biografie
+      { id: 'wd3', frage: 'Welche Stufe nach Oser und Gmünder?', text: '„Ich spende Geld, damit Gott mich gesund macht.“', optionen: STUFEN, loesung: 1, warum: '„Ich gebe, damit du gibst“ – Stufe 2, do ut des.' },
+      { id: 'os1', frage: 'Welche Stufe nach Oser und Gmünder?', text: '„Gott bestimmt alles. Ich kann nichts tun.“', optionen: STUFEN, loesung: 0, warum: 'Gott bestimmt alles – Stufe 1, deus ex machina.' },
+      { id: 'os2', frage: 'Welche Stufe nach Oser und Gmünder?', text: '„Mit Religion habe ich nichts zu tun. Ich entscheide selbst.“', optionen: STUFEN, loesung: 2, warum: 'Der Mensch bestimmt selbst – Stufe 3, Deismus oder Atheismus.' },
+      { id: 'bi1', frage: 'Was ist eine religiöse Biografie?', text: 'Wählen Sie die richtige Erklärung.', optionen: ['die Erfahrungen eines Menschen mit Religion, Glauben und Ritualen im Lauf seines Lebens', 'die Liste der Medikamente eines Menschen', 'der Lebenslauf für eine Bewerbung'], loesung: 0, warum: 'Die religiöse Biografie zeigt, was Glaube und Rituale einem Menschen im Leben bedeutet haben – und was ihm in Krisen Halt gibt.', mischen: true },
+    ],
+  },
 };
 
-/* Lesbare Namen für „Häufige Fehler“ am Beamer */
-export const ETH_NAMEN = {};
-for (const a of ETH.aufgaben) for (const s of a.kette || [a]) ETH_NAMEN[s.id] = s.text.replace(/^alte Prüffrage: /, '').slice(0, 60) + (s.id.endsWith('f') ? ' – welche Frage?' : '');
+/* Welches Quiz? ?quiz=glaube, sonst „krise“ */
+export function quizId(suche) {
+  let q = '';
+  try { q = new URLSearchParams(suche !== undefined ? suche : location.search).get('quiz') || ''; } catch (e) { /* alt */ }
+  return QUIZZE[q] ? q : 'krise';
+}
+export const QUIZ_ID = quizId();
+export const ETH = QUIZZE[QUIZ_ID];
 
-export function schritteZaehlen() { return ETH.aufgaben.reduce((n, a) => n + (a.kette ? a.kette.length : 1), 0); }
+/* Lesbare Namen für „Häufige Fehler“ am Beamer (aus allen Quizzen) */
+export const ETH_NAMEN = {};
+for (const q of Object.values(QUIZZE)) for (const a of q.aufgaben) for (const s of a.kette || [a]) ETH_NAMEN[s.id] = s.text.replace(/^alte Prüffrage: /, '').slice(0, 60) + (s.id.endsWith('f') ? ' – welche Frage?' : '');
+ETH_NAMEN.pw1 = 'Warnzeichen „nicht mehr da sein“ – was tun?';
+ETH_NAMEN.al1 = 'Warum ist Alkohol keine gute Hilfe?';
+ETH_NAMEN.bi1 = 'Was ist eine religiöse Biografie?';
+
+export function schritteZaehlen(q) { return (q || ETH).aufgaben.reduce((n, a) => n + (a.kette ? a.kette.length : 1), 0); }
 
 let h = null;      // Helfer vom Handy: app, el, melden, lesezeit, mischen, schluessel
 let o = null;      // Stand
@@ -100,7 +136,7 @@ function zeigen() {
   if (o.fertig) {
     app.appendChild(el('section', { class: 'karte mitte' }, [
       el('div', { class: 'gross-emoji', text: '🎉' }), el('h2', { text: 'Geschafft!' }),
-      el('p', { text: 'Sie erkennen Krisenzeichen und Warnzeichen und können mit den TEAM-Fragen einschätzen, ob der Glaube hilft oder belastet.' }),
+      el('p', { text: ETH.fertigText }),
       el('p', { class: 'klein', text: 'Schauen Sie jetzt zum Beamer.' }),
     ]));
     return;
