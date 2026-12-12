@@ -25,7 +25,7 @@ function el(tag, attr, kinder) {
   return e;
 }
 function handyUrl() {
-  const basis = T.test ? location.href.replace(/beamer\.html.*$/, 'index.html') : C.HANDY_URL;
+  const basis = T.test ? location.href.replace(/beamer(\.html)?(\?.*)?$/, '') : C.HANDY_URL;
   return basis + '?raum=' + b.raum;
 }
 function lehrer(daten) {
