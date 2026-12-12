@@ -7,6 +7,10 @@
  * Der Server rechnet das Spiel nicht selbst (wie KBS-Cannonhill): Er gibt den Takt vor (20/s) und verteilt die Eingaben;
  * jedes Handy einer Map rechnet die Partie bit-genau gleich und meldet das Ergebnis. Spielkern: KBS-Cannonhill (Dirk Plate).
  *
+ * Übung: Nach dem Code-Schloss trifft jede Person einmal eine Zielscheibe (läuft nur auf dem Handy, ohne Server-Takt) –
+ * erst danach („tutorial“) kommt sie in die Lobby. CPU: Wer 15 s allein in der Lobby wartet, spielt gegen einen einfachen
+ * Computergegner „CPU“ (gesteuert vom eigenen Handy, erscheint nicht in der Bestenliste).
+ *
  * Testversion (klasse=test): eigene Arena mit Computergegnern („Bot …“). Eine Person reicht für eine Runde; die Maps werden
  * mit Bots auf 4 aufgefüllt. Die Bots steuert das Handy der ersten echten Person der Map („Lenker“, docs/arena/js/bots.js). */
 import { DurableObject } from 'cloudflare:workers';
@@ -19,6 +23,7 @@ const MAX_JE_MAP = 4;
 const MAX_SPIELER = 60;
 const MAX_EINGABEN_PRO_TAKT = 4;
 const SCHLOSS_PAUSE_MS = 10000;  // nach einem falschen Code 10 s warten (gegen Durchprobieren)
+export const ZEITEN = { cpuWartenMs: 15000 };  // so lange allein in der Lobby → Runde gegen „CPU“ (Tests ändern das)
 const BOT_NAMEN = ['Bot Ada', 'Bot Ben', 'Bot Cem', 'Bot Dora', 'Bot Emil', 'Bot Fiona', 'Bot Gül', 'Bot Hugo', 'Bot Ida', 'Bot Jan', 'Bot Kira', 'Bot Leo'];
 export const OPTIONEN = { alleWaffen: false, wind: false, wetter: false, suddenDeath: 50, ende: 60 };
 
@@ -99,7 +104,7 @@ export class ArenaRaum extends DurableObject {
     this.speichernGeplant = true;
     setTimeout(() => {
       this.speichernGeplant = false;
-      const spieler = [...this.spieler.values()].map((s) => ({ id: s.id, nr: s.nr, name: s.name, schloss: s.schloss, siege: s.siege, runden: s.runden, keineMedaille: !!s.keineMedaille, bot: !!s.bot }));
+      const spieler = [...this.spieler.values()].map((s) => ({ id: s.id, nr: s.nr, name: s.name, schloss: s.schloss, siege: s.siege, runden: s.runden, keineMedaille: !!s.keineMedaille, bot: !!s.bot, cpu: !!s.cpu, tutorial: !!s.tutorial }));
       this.ctx.storage.put('arena', { phase: this.phase, naechsteNr: this.naechsteNr, spieler, test: !!this.test }).catch(() => {});
     }, 500);
   }
@@ -180,7 +185,7 @@ export class ArenaRaum extends DurableObject {
         sende(ws, { typ: 'uebernommen', id: s.id });
       } else {
         if (this.spieler.size >= MAX_SPIELER) return this.lehneAb(ws, 'Die Arena ist voll.');
-        s = { id, nr: this.naechsteNr++, name, ws, schloss: false, siege: 0, runden: 0, zustand: 'lobby', partie: null, lobbySeit: Date.now(), keineMedaille: false, gesperrtBis: 0 };
+        s = { id, nr: this.naechsteNr++, name, ws, schloss: false, tutorial: false, siege: 0, runden: 0, zustand: 'lobby', partie: null, lobbySeit: Date.now(), keineMedaille: false, gesperrtBis: 0 };
         this.spieler.set(id, s);
         this.speichernBald();
       }
@@ -205,6 +210,13 @@ export class ArenaRaum extends DurableObject {
 
   vomHandy(s, n) {
     if (n.typ === 'schloss') return this.schloss(s, n.code);
+    if (n.typ === 'tutorial') {   // Übung geschafft → jetzt in die Lobby
+      if (s.schloss && !s.tutorial) {
+        s.tutorial = true; s.zustand = 'lobby'; s.partie = null; s.lobbySeit = Date.now();
+        this.speichernBald(); this.standBald(); this.planeSchleife();
+      }
+      return this.sendeZustand(s);
+    }
     const p = typeof n.s === 'string' ? this.partien.get(n.s) : undefined;
     if (!p || !p.mitglieder.includes(s.id)) return;
     switch (n.typ) {
@@ -293,7 +305,7 @@ export class ArenaRaum extends DurableObject {
   /* ---------------- Lobby und Maps ---------------- */
 
   lobby() {
-    return [...this.spieler.values()].filter((s) => s.ws && s.schloss && s.zustand === 'lobby').sort((a, b) => a.lobbySeit - b.lobbySeit);
+    return [...this.spieler.values()].filter((s) => s.ws && s.schloss && s.tutorial && s.zustand === 'lobby').sort((a, b) => a.lobbySeit - b.lobbySeit);
   }
 
   zurLobby(s, still) {
@@ -306,6 +318,11 @@ export class ArenaRaum extends DurableObject {
     const lobby = this.lobby();
     if (lobby.length < (this.test ? 1 : 2)) {
       if (this.countdownBis !== null) { this.countdownBis = null; for (const s of lobby) this.sendeZustand(s); }
+      // 15 s allein → Runde gegen den einfachen Computergegner „CPU“
+      if (lobby.length === 1 && jetzt - lobby[0].lobbySeit >= ZEITEN.cpuWartenMs) {
+        this.startePartie([lobby[0].id, this.freieCpu().id]);
+        this.standBald();
+      }
       return;
     }
     if (this.countdownBis === null) {
@@ -325,16 +342,27 @@ export class ArenaRaum extends DurableObject {
     this.standBald();
   }
 
+  /* Ein freier Computergegner „CPU“ (wird bei Bedarf angelegt) */
+  freieCpu() {
+    let c = [...this.spieler.values()].find((x) => x.cpu && x.zustand === 'lobby');
+    if (!c) {
+      const k = [...this.spieler.values()].filter((x) => x.cpu).length + 1;
+      c = { id: 'cpu-' + k, nr: this.naechsteNr++, name: 'CPU', ws: null, bot: true, cpu: true, schloss: true, tutorial: true, siege: 0, runden: 0, zustand: 'lobby', partie: null, lobbySeit: Date.now(), keineMedaille: true, gesperrtBis: 0 };
+      this.spieler.set(c.id, c);
+    }
+    return c;
+  }
+
   /* Testversion: Map mit freien Bots auf 4 auffüllen (Bots werden bei Bedarf angelegt) */
   mitBots(gruppe) {
-    const frei = [...this.spieler.values()].filter((s) => s.bot && s.zustand === 'lobby');
+    const frei = [...this.spieler.values()].filter((s) => s.bot && !s.cpu && s.zustand === 'lobby');
     const voll = [...gruppe];
     while (voll.length < MAX_JE_MAP) {
       let b = frei.shift();
       if (!b) {
-        const anzahl = [...this.spieler.values()].filter((x) => x.bot).length;
+        const anzahl = [...this.spieler.values()].filter((x) => x.bot && !x.cpu).length;
         if (anzahl >= BOT_NAMEN.length) break;
-        b = { id: 'bot-' + (anzahl + 1), nr: this.naechsteNr++, name: BOT_NAMEN[anzahl], ws: null, bot: true, schloss: true, siege: 0, runden: 0, zustand: 'lobby', partie: null, lobbySeit: Date.now(), keineMedaille: false, gesperrtBis: 0 };
+        b = { id: 'bot-' + (anzahl + 1), nr: this.naechsteNr++, name: BOT_NAMEN[anzahl], ws: null, bot: true, schloss: true, tutorial: true, siege: 0, runden: 0, zustand: 'lobby', partie: null, lobbySeit: Date.now(), keineMedaille: false, gesperrtBis: 0 };
         this.spieler.set(b.id, b);
       }
       voll.push(b.id);
@@ -386,7 +414,7 @@ export class ArenaRaum extends DurableObject {
       ergebnis: null, endeTakt: null, maxTakte: (OPTIONEN.ende + 10) * 20,
       bots: [], lenker: null,
     };
-    for (const id of mitglieder) { const s = this.spieler.get(id); if (s && s.bot) p.bots.push(s.nr); }
+    for (const id of mitglieder) { const s = this.spieler.get(id); if (s && s.bot) p.bots.push(s.nr); if (s && s.cpu) p.cpu = true; }
     if (p.bots.length) { const m = mitglieder.map((id) => this.spieler.get(id)).find((s) => s && !s.bot && s.ws); p.lenker = m ? m.nr : null; }
     this.partien.set(p.id, p);
     for (const id of mitglieder) {
@@ -424,7 +452,7 @@ export class ArenaRaum extends DurableObject {
     }
     for (const [id, p] of this.partien) if (!p.laeuft) this.partien.delete(id);
     // Schleife anhalten, wenn nichts mehr zu tun ist
-    if (!laufend && this.countdownBis === null && this.lobby().length < (this.test ? 1 : 2)) { clearInterval(this.schleife); this.schleife = null; }
+    if (!laufend && this.countdownBis === null && this.lobby().length === 0) { clearInterval(this.schleife); this.schleife = null; }
   }
 
   beendePartie(p) {
@@ -465,7 +493,7 @@ export class ArenaRaum extends DurableObject {
     if (!s || (typeof n.h !== 'number' && typeof n.h !== 'string')) return;
     p.ergebnis = { sieger, name: s.name, grund: String(n.grund || '').slice(0, 20) };
     p.endeTakt = p.takt + NACHLAUF_TAKTE;
-    s.siege++;
+    if (!s.cpu) s.siege++;
     this.speichernBald();
     const nachricht = { typ: 'ergebnis', s: p.id, sieger, name: s.name, grund: p.ergebnis.grund };
     for (const id of p.mitglieder) { const x = this.spieler.get(id); if (x && x.ws && x.partie === p.id) sende(x.ws, nachricht); }
@@ -482,7 +510,7 @@ export class ArenaRaum extends DurableObject {
       startInMs: Math.max(0, p.startZeit - Date.now()),
       verlauf: { bis: p.takt, eingaben: p.verlauf },
       ergebnis: p.ergebnis && { sieger: p.ergebnis.sieger, grund: p.ergebnis.grund },
-      bots: p.bots, lenker: p.lenker,
+      bots: p.bots, lenker: p.lenker, stufe: p.cpu ? 'leicht' : 'normal',
     });
   }
 
@@ -497,8 +525,10 @@ export class ArenaRaum extends DurableObject {
       zustand: s.zustand,
       partie: s.partie,
       siege: s.siege,
+      tutorial: !!s.tutorial,
       lobby: lobby.length,
       startInMs: this.countdownBis === null ? null : Math.max(0, this.countdownBis - Date.now()),
+      cpuInMs: !this.test && this.phase === 'offen' && s.zustand === 'lobby' && s.tutorial && lobby.length === 1 && lobby[0] === s ? Math.max(0, s.lobbySeit + ZEITEN.cpuWartenMs - Date.now()) : null,
       platz: this.phase === 'beendet' ? this.platzVon(s.id) : null,
     });
   }
@@ -524,8 +554,8 @@ export class ArenaRaum extends DurableObject {
       typ: 'stand',
       phase: this.phase,
       startInMs: this.countdownBis === null ? null : Math.max(0, this.countdownBis - Date.now()),
-      spieler: [...this.spieler.values()].map((s) => ({
-        id: s.id, name: s.name, schloss: s.schloss, siege: s.siege, runden: s.runden,
+      spieler: [...this.spieler.values()].filter((s) => !s.cpu).map((s) => ({
+        id: s.id, name: s.name, schloss: s.schloss, tutorial: !!s.tutorial, siege: s.siege, runden: s.runden,
         zustand: s.zustand, verbunden: !!s.ws || !!s.bot, bot: !!s.bot, keineMedaille: !!s.keineMedaille,
         map: s.partie && this.partien.get(s.partie) ? this.partien.get(s.partie).name : null,
       })),

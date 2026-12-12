@@ -64,9 +64,11 @@ export class BotLenker {
    * @param {number[]} botNrn  Nummern der Computergegner in dieser Partie
    * @param {number[]} menschNrn  Nummern der echten Spielerinnen und Spieler (werden etwas öfter angegriffen)
    * @param {(e: {nr: number, w: number, k: number}) => void} sende
+   * @param {'normal'|'leicht'} [stufe]  leicht = „CPU“ für SuS, die allein in der Lobby warten
    */
-  constructor(botNrn, menschNrn, sende) {
+  constructor(botNrn, menschNrn, sende, stufe = 'normal') {
     this.sende = sende;
+    this.leicht = stufe === 'leicht';
     this.menschen = new Set(menschNrn);
     this.bots = botNrn.map((nr) => ({
       nr,
@@ -114,7 +116,7 @@ export class BotLenker {
       if (b.zielX === null) continue;
       const richtung = Math.sign(b.zielX - p.x) || 1;
       const fehler = (x - b.zielX) * richtung; // < 0: zu kurz, > 0: zu weit
-      const schritt = Math.max(-5, Math.min(5, -fehler * 0.05));
+      const schritt = Math.max(-5, Math.min(5, -fehler * (this.leicht ? 0.02 : 0.05)));
       b.korrektur += schritt;
       // Weit zu kurz und nah am eigenen Panzer eingeschlagen → wohl ein Berg im Weg: steiler schießen
       if (fehler < -40 && Math.abs(x - p.x) < 60) b.steiler = Math.min(25, b.steiler + 8);
@@ -137,7 +139,7 @@ export class BotLenker {
     const nachRechts = ziel.x > p.x;
     const w = winkelIndex(Math.min(80, b.winkel + b.steiler), nachRechts);
     const geschaetzt = schaetzeKraft(p.x, p.y, w, ziel.x, ziel.y);
-    const streuung = Math.max(1.3, 6 - 0.6 * b.schuesse) * b.geschick;
+    const streuung = this.leicht ? Math.max(5, 10 - 0.3 * b.schuesse) * b.geschick : Math.max(1.3, 6 - 0.6 * b.schuesse) * b.geschick;
     const k = Math.round(Math.max(6, Math.min(MAX_SCHUSSENERGIE, geschaetzt + b.korrektur + normal() * streuung)));
     b.zielX = ziel.x;
     b.schuesse++;

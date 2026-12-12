@@ -153,7 +153,13 @@ pruefe(!bots[0].schlossAntwort.ok && bots[0].schlossAntwort.warten > 0 && bots[0
 raum.spieler.get(bots[0].id).gesperrtBis = 0;
 for (const b of bots) b.client.sende({ typ: 'schloss', code: LSG });
 pruefe(bots.every((b) => b.schlossAntwort.ok && b.zustand?.schloss), 'alle Schlösser offen');
+pruefe(bots.every((b) => b.zustand.tutorial === false) && raum.lobby().length === 0, 'erst Übung, noch nicht in der Lobby');
+await warte(300);
+pruefe(raum.countdownBis === null && raum.partien.size === 0, 'während der Übung startet nichts');
+for (const b of bots) b.client.sende({ typ: 'tutorial' });
+pruefe(bots.every((b) => b.zustand.tutorial === true && b.zustand.zustand === 'lobby'), 'nach der Übung in der Lobby');
 lenaK.client.sende({ typ: 'schloss', code: ['–', 'G', '–', 'V', 'D', 'V', '–', 'D', 'V', 'G'] });
+lenaK.client.sende({ typ: 'tutorial' });
 
 // Countdown → Maps
 await warte(300);
@@ -171,6 +177,7 @@ pruefe([...bots, lenaK].every((b) => b.netz), 'alle haben ein Spiel');
 // Wer jetzt dazukommt, wartet in der Lobby (kein Einstieg in laufende Runden)
 const spaet = bot('Zoe', '');
 spaet.client.sende({ typ: 'schloss', code: LSG });
+spaet.client.sende({ typ: 'tutorial' });
 const takt2 = setInterval(() => spaet.schritt(performance.now()), 16);
 pruefe(spaet.zustand.zustand === 'lobby' && !spaet.netz, 'Nachzügler wartet in der Lobby');
 
@@ -231,6 +238,24 @@ pruefe(raum2.spieler.size === raum.spieler.size && raum2.spieler.get(bots[1].id)
 // Liste leeren
 tafel.sende({ typ: 'leeren' });
 pruefe(raum.spieler.size === 0 && bots[2].client.inbox.some((n) => n.typ === 'entfernt' && n.geleert), 'Liste leeren');
+
+// Allein in der Lobby → nach 15 s Runde gegen „CPU“
+const solo = bot('Nora', '');
+solo.client.sende({ typ: 'schloss', code: LSG });
+solo.client.sende({ typ: 'tutorial' });
+const takt3 = setInterval(() => solo.schritt(performance.now()), 16);
+await warte(500);
+pruefe(solo.zustand.cpuInMs > 13000 && solo.zustand.cpuInMs <= 15000, 'Handy sieht CPU-Countdown: ' + solo.zustand.cpuInMs);
+pruefe(raum.partien.size === 0, 'erst warten');
+await warte(15200);
+const cpuMap = [...raum.partien.values()][0];
+const cpu = cpuMap && cpuMap.mitglieder.map((id) => raum.spieler.get(id)).find((x) => x.cpu);
+pruefe(cpuMap && cpuMap.mitglieder.length === 2 && cpu && cpu.name === 'CPU', 'nach 15 s: Map gegen CPU');
+pruefe(solo.runden.size === 1 && solo.netz, 'Nora spielt');
+const spielNachricht = solo.client.inbox.find((n) => n.typ === 'spiel');
+pruefe(spielNachricht && spielNachricht.stufe === 'leicht' && spielNachricht.lenker === solo.nr && spielNachricht.bots.includes(cpu.nr), 'CPU: leicht, Handy steuert');
+pruefe(!tafel.letzterStand().spieler.some((x) => x.name === 'CPU'), 'CPU nicht in der Bestenliste');
+clearInterval(takt3);
 
 clearInterval(takt);
 clearInterval(takt2);

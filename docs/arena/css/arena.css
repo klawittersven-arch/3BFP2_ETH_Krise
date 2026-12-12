@@ -1,6 +1,25 @@
 /* Krisen-Arena: Ergänzungen zu stil.css (aus KBS-Cannonhill) – Klassenwahl, Code-Schloss, Lobby, Beamer. */
 
 .logo::before { content: '💣 '; }
+body.verdeckt .logo::before { content: '📝 '; }
+body.verdeckt .urheber-handy { display: none; }
+#info-knopf { width: 100%; font-size: 1.2rem; padding: 0.85rem; margin-top: 0.5rem; }
+.spielflaeche { position: relative; }
+.uebung-hinweis {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 0.35rem 0.6rem;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
 
 .test-hinweis {
   background: #fff4d6;

@@ -9,6 +9,7 @@ const A = await import('../worker/src/arena.js');
 
 A.OPTIONEN.ende = 16;
 A.OPTIONEN.suddenDeath = 10;
+A.ZEITEN.cpuWartenMs = 600000; // CPU hier nicht testen (dafür arena.test.mjs)
 const BASIS = process.env.BASIS || 'http://localhost:8787';
 const BILDER = process.env.BILDER || '/tmp/arena-e2e';
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,6 +34,34 @@ async function verbindeArena(page) {
     route.onClose(() => { if (!offen) return; offen = false; hoerer.close.forEach((f) => f()); });
     raum.verbinde(server);
   });
+}
+
+
+/** Übung wie ein Mensch lösen: Tipps auf dem Bildschirm lesen und Kraft/Winkel nachstellen */
+async function uebungLoesen(p) {
+  await p.click('#info-knopf');
+  await p.waitForSelector('#spielansicht:not([hidden])');
+  let gesehen = 0;
+  for (let i = 0; i < 150; i++) {
+    await warte(500);
+    if ((await p.isVisible('#spiel-hinweis')) && (await p.textContent('#hinweis-titel')).includes('Treffer')) return gesehen;
+    const n = Number(await p.getAttribute('#uebung-hinweis', 'data-einschlaege'));
+    if (!(n > gesehen)) continue;
+    gesehen = n;
+    const t = await p.textContent('#uebung-hinweis');
+    await p.evaluate((t) => {
+      const k = document.getElementById('kraft'), w = document.getElementById('winkel');
+      let dk = 0;
+      if (t.includes('Viel zu kurz')) dk = 6; else if (t.includes('Etwas zu kurz')) dk = 2; else if (t.includes('Viel zu weit')) dk = -6; else if (t.includes('Etwas zu weit')) dk = -2;
+      const links = t.includes('ist links'), rechts = t.includes('ist rechts');
+      let wv = Number(w.value);
+      if ((links && wv > 38) || (rechts && wv < 38)) wv = 76 - wv;
+      if (t.includes('Berg')) wv = wv < 38 ? wv + 5 : wv - 5;
+      w.value = wv; k.value = Number(k.value) + dk;
+      k.dispatchEvent(new Event('input')); w.dispatchEvent(new Event('input'));
+    }, t);
+  }
+  throw new Error('Übung nicht geschafft');
 }
 
 const browser = await chromium.launch();
@@ -67,6 +96,8 @@ await h1.fill('#feld-vorname', 'lena');
 await h1.click('#anmelde-form button[type=submit]');
 await h1.waitForSelector('#schloss:not([hidden])');
 await h1.screenshot({ path: `${BILDER}/2_handy_schloss_leer.png` });
+pruefe((await h1.textContent('#logo')) === 'Abschlussquiz' && (await h1.title()) === 'Abschlussquiz', 'vor dem Schloss sieht es aus wie ein Quiz');
+pruefe(!(await beamer.textContent('body')).includes('Arena'), 'Beamer verrät vorher nichts');
 const falsch = [...LSG]; falsch[7] = 'G';
 await tippeCode(h1, falsch);
 await h1.waitForFunction(() => document.querySelector('#schloss-meldung').textContent.includes('von 10'));
@@ -81,6 +112,12 @@ await h1.waitForFunction(() => !document.querySelector('#schloss-knopf').disable
 // Sperre im Handy ebenfalls aufheben (wartet sonst 10 s)
 await warte(10100);
 await h1.click('#schloss-knopf');
+await h1.waitForSelector('#info-knopf:not([hidden])');
+pruefe((await h1.textContent('#info-titel')).includes('Überraschung') && (await h1.textContent('#logo')) === 'Krisen-Arena', 'Überraschung nach dem Schloss');
+await h1.screenshot({ path: `${BILDER}/4a_handy_ueberraschung.png` });
+const versuche1 = await uebungLoesen(h1);
+console.log('Lena: Übung nach', versuche1, 'Fehlschüssen geschafft');
+await h1.screenshot({ path: `${BILDER}/4b_handy_uebung_treffer.png` });
 await h1.waitForSelector('#lobby:not([hidden])');
 pruefe((await h1.textContent('#lobby-text')).includes('zweite Person'), 'Lena wartet allein');
 await h1.screenshot({ path: `${BILDER}/4_handy_lobby_allein.png` });
@@ -94,6 +131,7 @@ await h2.click('#klassenwahl button[data-klasse="2"]');
 await h2.click('#anmelde-form button[type=submit]');
 await h2.waitForSelector('#schloss:not([hidden])');
 await tippeCode(h2, ['–', 'G', '–', 'V', 'D', 'V', '–', 'D', 'V', 'G']);
+await uebungLoesen(h2);
 await h2.waitForSelector('#lobby:not([hidden])');
 await h1.waitForSelector('#lobby-countdown:not([hidden])');
 await h1.screenshot({ path: `${BILDER}/5_handy_lobby_countdown.png` });
@@ -126,6 +164,7 @@ await beamer.screenshot({ path: `${BILDER}/10_beamer_spiel.png` });
 
 // Lena K. öffnet das Schloss während der Runde → wartet in der Lobby
 await tippeCode(h3, LSG);
+await uebungLoesen(h3);
 await h3.waitForSelector('#lobby:not([hidden])');
 pruefe((await h3.textContent('#lobby-text')).includes('zweite Person'), 'Nachzüglerin wartet');
 

@@ -7,6 +7,7 @@ import { Zeichner, ladeBilder, steinTextur } from './spiel/zeichner.js';
 import { KANONE, MAX_LEBENSENERGIE, BILDER_PRO_SEKUNDE, SPIELERFARBEN } from './spiel/regeln.js';
 import { schuetzeVorZoomUndMarkieren } from './iphone.js';
 import { BotLenker } from './bots.js';
+import { Uebung } from './uebung.js';
 
 schuetzeVorZoomUndMarkieren();
 
@@ -44,6 +45,7 @@ const z = {
   eingabeGeplant: false,
   gesperrtBis: 0,
   countdownZiel: null,
+  cpuZiel: null,
 };
 const bilderLaden = ladeBilder().catch(() => null);
 
@@ -174,6 +176,7 @@ function verarbeite(n) {
     case 'zustand':
       z.info = n;
       z.countdownZiel = n.startInMs == null ? null : performance.now() + n.startInMs;
+      z.cpuZiel = n.cpuInMs == null ? null : performance.now() + n.cpuInMs;
       return zeigePhase();
     case 'schloss':
       return schlossAntwort(n);
@@ -182,7 +185,7 @@ function verarbeite(n) {
     case 'ergebnis':
       if (z.netz && n.s === z.netz.id) z.ergebnis = n;
       return;
-    case 'lenker':   // Testversion: dieses Handy steuert jetzt die Computergegner
+    case 'lenker':   // dieses Handy steuert jetzt die Computergegner (Testversion bzw. CPU)
       if (z.netz && n.s === z.netz.id && n.nr === z.nr && !z.botLenker) starteBots(z.netz.info);
       return;
     case 'namensfrage':
@@ -219,6 +222,12 @@ function zeigePhase() {
     beendeSpiel();
     return zeige('schloss');
   }
+  enthuelle();
+  if (!i.tutorial) {
+    // Erst die Übung (Zielscheibe treffen), dann die Lobby
+    if (z.netz?.lokal) return zeige('spiel');
+    return zeigeUeberraschung();
+  }
   if (i.phase === 'beendet') {
     beendeSpiel();
     const siege = i.siege === 1 ? '1 Sieg' : i.siege ? `${i.siege} Siege` : 'keinen Sieg';
@@ -246,7 +255,10 @@ function zeigeLobby() {
   if (z.letzteRunde) zeilen.push(z.letzteRunde);
   if (z.countdownZiel !== null) zeilen.push('Gleich startet eine Runde!');
   else if (TEST) zeilen.push('Gleich geht es gegen die Computergegner weiter.');
-  else if (andere === 0) zeilen.push('Sie warten auf eine zweite Person …');
+  else if (andere === 0 && z.cpuZiel !== null) {
+    const s = Math.max(1, Math.ceil((z.cpuZiel - performance.now()) / 1000));
+    zeilen.push(`Sie warten auf eine zweite Person … Sonst spielen Sie in ${s} s gegen den Computer (CPU).`);
+  } else if (andere === 0) zeilen.push('Sie warten auf eine zweite Person …');
   else zeilen.push(`Mit Ihnen warten ${i.lobby} Personen.`);
   $('lobby-text').textContent = zeilen.join(' ');
   const cd = $('lobby-countdown');
@@ -260,7 +272,12 @@ setInterval(() => {
   if (!$('schloss').hidden) zeigeSchlossSperre();
 }, 200);
 
-function info(bild, titel, text) {
+function info(bild, titel, text, knopf = null) {
+  $('info-knopf').hidden = !knopf;
+  if (knopf) {
+    $('info-knopf').textContent = knopf.text;
+    $('info-knopf').onclick = knopf.aktion;
+  }
   $('info-bild').textContent = bild;
   $('info-titel').textContent = titel;
   $('info-text').textContent = text;
@@ -387,15 +404,59 @@ async function starteSpiel(daten) {
   if (z.info?.partie === daten.s) zeigePhase();
 }
 
-/** Testversion: Computergegner von diesem Handy aus steuern */
+/** Computergegner (Testversion bzw. „CPU“) von diesem Handy aus steuern */
 function starteBots(daten) {
   const menschen = daten.spieler.map((p) => p.nr).filter((nr) => !daten.bots.includes(nr));
-  z.botLenker = new BotLenker(daten.bots, menschen, (e) => sende({ typ: 'e', s: daten.s, w: e.w, k: e.k, bot: e.nr }));
+  z.botLenker = new BotLenker(daten.bots, menschen, (e) => sende({ typ: 'e', s: daten.s, w: e.w, k: e.k, bot: e.nr }), daten.stufe);
+}
+
+// --- Überraschung und Übung (vor der ersten Lobby) --------------------------------------
+
+/** Nach dem Code-Schloss: Aus dem „Quiz“ wird das Spiel. */
+function enthuelle() {
+  if (!document.body.classList.contains('verdeckt')) return;
+  document.body.classList.remove('verdeckt');
+  $('logo').textContent = 'Krisen-Arena';
+  document.title = 'Krisen-Arena';
+}
+
+function zeigeUeberraschung() {
+  info('🎉', 'Überraschung!', 'Heute gibt es kein Quiz – sondern ein Spiel! Zuerst eine kurze Übung: Treffen Sie die Zielscheibe.', {
+    text: 'Zur Übung 🎯',
+    aktion: () => {
+      vollbildAn();
+      starteUebung();
+    },
+  });
+}
+
+async function starteUebung() {
+  if (z.netz?.lokal) return zeige('spiel');
+  const bilder = await bilderLaden;
+  if (!bilder) return info('⚠️', 'Bilder konnten nicht laden', 'Bitte Seite neu laden.');
+  if (!z.zeichner) z.zeichner = new Zeichner($('spiel'), bilder, { namenPx: 8 });
+  z.zeichner.eigeneNr = z.nr;
+  const uebung = new Uebung({ nr: z.nr, name: z.name, steinTextur: steinTextur(bilder) });
+  uebung.nachBild = (spiel) => z.zeichner.nachBild(spiel);
+  uebung.beiTreffer = () => setTimeout(() => sende({ typ: 'tutorial' }), 2500);
+  z.netz = uebung;
+  z.ergebnis = null;
+  z.rausGemeldet = true; // in der Übung gibt es kein „raus“
+  const p = uebung.ich;
+  $('partie-name').textContent = 'Übung';
+  $('meine-farbe').textContent = `Sie sind ${FARBNAMEN[0]}`;
+  $('meine-farbe').style.setProperty('--farbe', `rgb(${SPIELERFARBEN[0].join(',')})`);
+  $('winkel').value = p.kanone;
+  $('kraft').value = p.kraft;
+  zeige('spiel');
 }
 
 function beendeSpiel() {
   z.botLenker = null;
-  if (z.netz) {
+  $('uebung-hinweis').hidden = true;
+  if (z.netz?.lokal) {
+    z.letzteRunde = z.netz.getroffen ? '🎯 Übung geschafft!' : '';
+  } else if (z.netz) {
     const spiel = z.netz.spiel;
     const e = z.ergebnis;
     if (e && e.sieger === z.nr) z.letzteRunde = '🏆 Letzte Runde gewonnen – +1 Sieg!';
@@ -415,7 +476,9 @@ function planeEingabe() {
     z.eingabeGeplant = false;
     const netz = z.netz;
     if (!netz) return;
-    sende({ typ: 'e', s: netz.id, w: Number($('winkel').value), k: Number($('kraft').value) });
+    const e = { w: Number($('winkel').value), k: Number($('kraft').value) };
+    if (netz.lokal) netz.eingabe(e);
+    else sende({ typ: 'e', s: netz.id, ...e });
   }, 100);
 }
 
@@ -437,6 +500,7 @@ function schleife(jetzt) {
   if (!netz || $('spielansicht').hidden) return;
   netz.laufe(jetzt);
   z.zeichner.zeichne(netz.spiel);
+  if (netz.lokal) netz.zeichneZiel(z.zeichner.ctx, z.zeichner.massstab, jetzt);
   aktualisiereAnzeige(netz.spiel, jetzt);
 }
 requestAnimationFrame(schleife);
@@ -448,6 +512,8 @@ function aktualisiereAnzeige(spiel, jetzt) {
   $('kraft-wert').textContent = $('kraft').value;
   $('energie-wert').textContent = p ? `${Math.round((Math.max(0, p.energie) / MAX_LEBENSENERGIE) * 100)} %` : '–';
 
+  if (z.netz?.lokal) return uebungsAnzeige(z.netz);
+  $('uebung-hinweis').hidden = true;
   const vorStart = spiel.bild === 0;
   if (vorStart) {
     const sekunden = Math.max(0, Math.ceil((z.startZeit - performance.now()) / 1000));
@@ -484,6 +550,17 @@ function aktualisiereAnzeige(spiel, jetzt) {
   } else {
     $('spiel-hinweis').hidden = true;
   }
+}
+
+function uebungsAnzeige(u) {
+  const s = u.spiel;
+  $('salve-zahl').textContent = s.bilderBisSalve != null ? (s.bilderBisSalve / BILDER_PRO_SEKUNDE).toFixed(1).replace('.', ',') : '–';
+  $('uebung-hinweis').hidden = u.getroffen;
+  $('uebung-hinweis').textContent = '🎯 Übung: Treffen Sie die Zielscheibe! ' + u.text;
+  $('uebung-hinweis').dataset.einschlaege = String(u.einschlaege);
+  $('hinweis-vollbild').hidden = true;
+  if (u.getroffen) hinweis('🎯', 'Treffer!', 'Super! Gleich geht es in die Lobby – dann spielen Sie gegen die anderen.');
+  else $('spiel-hinweis').hidden = true;
 }
 
 function hinweis(bild, titel, text) {

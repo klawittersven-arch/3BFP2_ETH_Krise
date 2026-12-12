@@ -44,7 +44,7 @@ if (!KLASSE) {
   box.append(wahl);
   buehne.append(box);
 } else {
-  document.title = `Krisen-Arena ${KLASSEN[KLASSE]} (Beamer)`;
+  document.title = `Abschluss ${KLASSEN[KLASSE]} (Beamer)`;
   verbindung = verbinde({
     pfad: `/api/arena?klasse=${KLASSE}`,
     beimOeffnen: () => verbindung.sende({ typ: 'hallo', rolle: 'beamer' }),
@@ -89,7 +89,13 @@ function medaille(s) {
   return s.platz && s.platz <= 5 ? MEDAILLEN[s.platz] : '';
 }
 
+/** Bis jemand das Code-Schloss geöffnet hat, verrät der Beamer nichts vom Spiel (die SuS denken an ein Quiz). */
+function verraten() {
+  return !!stand && stand.spieler.some((s) => s.schloss && !s.bot);
+}
+
 function status(s) {
+  if (s.schloss && !s.bot && !s.tutorial && s.verbunden) return '🎯 Übung';
   if (s.bot) return s.zustand === 'spiel' ? `🤖 ${s.map || 'Map'}` : '🤖 Lobby';
   if (!s.verbunden) return 'offline';
   if (!s.schloss) return '🔒 Schloss';
@@ -112,7 +118,7 @@ function seitenleiste() {
   const seite = el('aside', 'ab-seite');
   const kopf = el('div', 'ab-karte');
   const titel = el('h2');
-  titel.append(el('span', null, `Krisen-Arena · ${KLASSEN[KLASSE]} `), Object.assign(el('span', `punkt ${verbindungsStatus}`), { id: 'ab-verbindung' }));
+  titel.append(el('span', null, `${verraten() ? 'Krisen-Arena' : 'Abschlussquiz'} · ${KLASSEN[KLASSE]} `), Object.assign(el('span', `punkt ${verbindungsStatus}`), { id: 'ab-verbindung' }));
   kopf.append(titel);
   const qr = el('div', 'ab-qr');
   qr.innerHTML = qrSvg(handyUrl());
@@ -129,7 +135,9 @@ function seitenleiste() {
     return d;
   };
   const inLobby = offen.filter((s) => s.verbunden && s.zustand === 'lobby').length;
-  zahlen.append(zahl(offen.length + zu.length, 'angemeldet'), zahl(offen.length, 'Schloss offen'), zahl(stand ? stand.maps : 0, 'Maps laufen'));
+  zahlen.append(zahl(offen.length + zu.length, 'angemeldet'), zahl(offen.length, 'Code richtig'));
+  if (verraten()) zahlen.append(zahl(stand ? stand.maps : 0, 'Maps laufen'));
+  else zahlen.style.gridTemplateColumns = '1fr 1fr';
   seite.append(zahlen);
   const cd = el('div', 'ab-countdown');
   cd.id = 'ab-countdown';
@@ -138,7 +146,7 @@ function seitenleiste() {
 
   const knoepfe = el('div', 'ab-knoepfe');
   if (!stand || stand.phase !== 'beendet') {
-    const ende = el('button', null, '🏁 Spiel beenden');
+    const ende = el('button', null, verraten() ? '🏁 Spiel beenden' : '🏁 Beenden');
     ende.onclick = () => sende({ typ: 'beenden' });
     knoepfe.append(ende);
   } else {
@@ -153,7 +161,7 @@ function seitenleiste() {
   };
   knoepfe.append(mehr);
   seite.append(knoepfe);
-  seite.append(el('div', 'ab-urheber', 'Spiel nach „Cannonhill“ von Dirk Plate (Programmierung) und Heiko Plate (Sound); Grafiken mit Erlaubnis. Spielkern aus KBS-Cannonhill.'));
+  if (verraten()) seite.append(el('div', 'ab-urheber', 'Spiel nach „Cannonhill“ von Dirk Plate (Programmierung) und Heiko Plate (Sound); Grafiken mit Erlaubnis. Spielkern aus KBS-Cannonhill.'));
   return seite;
 }
 
@@ -170,12 +178,12 @@ function zeigeCountdown() {
 
 function bestenliste() {
   const haupt = el('main', 'ab-haupt');
-  const h = el('h1', null, 'Bestenliste');
-  h.append(el('small', null, 'nach Siegen'));
+  const h = el('h1', null, verraten() ? 'Bestenliste' : 'Abschlussquiz');
+  h.append(el('small', null, verraten() ? 'nach Siegen' : 'Teilnehmende'));
   haupt.append(h);
   const { offen, zu } = rangliste();
   if (!offen.length && !zu.length) {
-    haupt.append(el('p', 'ab-leer', 'Noch niemand da. QR-Code scannen, Vornamen eingeben, Klasse wählen – dann das Code-Schloss mit den Buchstaben aus Aufgabe 1 öffnen.'));
+    haupt.append(el('p', 'ab-leer', 'Noch niemand da. QR-Code auf dem Arbeitsblatt scannen, Vornamen eingeben, Klasse wählen.'));
     return haupt;
   }
   const liste = el('ul', 'ab-liste');

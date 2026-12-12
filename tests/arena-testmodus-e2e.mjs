@@ -29,6 +29,34 @@ async function verbindeArena(page) {
     raum.verbinde(server);
   });
 }
+
+/** Übung wie ein Mensch lösen: Tipps auf dem Bildschirm lesen und Kraft/Winkel nachstellen */
+async function uebungLoesen(p) {
+  await p.click('#info-knopf');
+  await p.waitForSelector('#spielansicht:not([hidden])');
+  let gesehen = 0;
+  for (let i = 0; i < 150; i++) {
+    await warte(500);
+    if ((await p.isVisible('#spiel-hinweis')) && (await p.textContent('#hinweis-titel')).includes('Treffer')) return gesehen;
+    const n = Number(await p.getAttribute('#uebung-hinweis', 'data-einschlaege'));
+    if (!(n > gesehen)) continue;
+    gesehen = n;
+    const t = await p.textContent('#uebung-hinweis');
+    await p.evaluate((t) => {
+      const k = document.getElementById('kraft'), w = document.getElementById('winkel');
+      let dk = 0;
+      if (t.includes('Viel zu kurz')) dk = 6; else if (t.includes('Etwas zu kurz')) dk = 2; else if (t.includes('Viel zu weit')) dk = -6; else if (t.includes('Etwas zu weit')) dk = -2;
+      const links = t.includes('ist links'), rechts = t.includes('ist rechts');
+      let wv = Number(w.value);
+      if ((links && wv > 38) || (rechts && wv < 38)) wv = 76 - wv;
+      if (t.includes('Berg')) wv = wv < 38 ? wv + 5 : wv - 5;
+      w.value = wv; k.value = Number(k.value) + dk;
+      k.dispatchEvent(new Event('input')); w.dispatchEvent(new Event('input'));
+    }, t);
+  }
+  throw new Error('Übung nicht geschafft');
+}
+
 const browser = await chromium.launch();
 const fehlerLog = [];
 async function seite(opts, url) {
@@ -50,6 +78,8 @@ await h.waitForSelector('#schloss:not([hidden])');
 const LSG = ['–', 'K', '–', 'V', 'K', '–', '–', 'D', 'G', 'D'];
 for (let i = 0; i < 10; i++) await h.locator('.schloss-zeile').nth(i).locator('button', { hasText: LSG[i] }).first().click();
 await h.click('#schloss-knopf');
+const fehl = await uebungLoesen(h);
+console.log('Übung nach', fehl, 'Fehlschüssen geschafft');
 await h.waitForSelector('#lobby:not([hidden])');
 await h.waitForSelector('#lobby-countdown:not([hidden])');
 await h.screenshot({ path: `${BILDER}/2_lobby.png` });

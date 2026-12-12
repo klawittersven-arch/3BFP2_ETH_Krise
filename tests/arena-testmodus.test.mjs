@@ -47,6 +47,7 @@ client.beiNachricht = (n) => {
 raum.verbinde(server);
 client.sende({ typ: 'hallo', rolle: 'handy', id: 'lehrer-test-0001', vorname: 'Sven' });
 client.sende({ typ: 'schloss', code: ['–', 'K', '–', 'V', 'K', '–', '–', 'D', 'G', 'D'] });
+client.sende({ typ: 'tutorial' });
 await warte(300);
 pruefe(raum.countdownBis !== null, 'eine Person reicht für den Countdown');
 const schleife = setInterval(() => {

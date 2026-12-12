@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#17212b">
   <meta name="referrer" content="no-referrer">
-  <title>Krisen-Arena</title>
+  <title>Abschlussquiz</title>
   <link rel="stylesheet" href="css/stil.css">
   <link rel="stylesheet" href="css/arena.css">
 </head>
-<body class="handy">
+<body class="handy verdeckt">
   <main id="rahmen">
     <header class="kopf">
-      <span class="logo">Krisen-Arena</span>
+      <span class="logo" id="logo">Abschlussquiz</span>
       <span id="raum-anzeige"></span>
       <span id="verbindung" class="punkt" title="Verbindung"></span>
     </header>
@@ -57,6 +57,7 @@
       <button class="vollbild-knopf" data-vollbild hidden>⛶ Vollbild an</button>
       <button id="test-neu" class="leise" type="button" hidden>🔄 Test von vorn (neue Anmeldung, Code-Schloss wieder zu)</button>
       <p class="tipp">Sobald zwei oder mehr Personen warten, startet nach 5 Sekunden eine Runde (bis zu 4 Panzer, 60 Sekunden).
+        Warten Sie 15 Sekunden allein, spielen Sie gegen den Computer (CPU).
         Wer zerstört wird, kommt hierher zurück. Zum Spielen das Handy am besten <strong>quer</strong> halten.</p>
     </section>
 
@@ -64,12 +65,14 @@
       <div id="info-bild" class="info-bild" aria-hidden="true"></div>
       <h1 id="info-titel"></h1>
       <p id="info-text" class="gross"></p>
+      <button id="info-knopf" type="button" hidden>Los geht's</button>
     </section>
   </main>
 
   <div id="spielansicht" class="probe-raster" hidden>
     <div class="spielflaeche">
       <canvas id="spiel" width="384" height="216" aria-label="Spielfeld"></canvas>
+      <div id="uebung-hinweis" class="uebung-hinweis" hidden></div>
       <div id="spiel-hinweis" class="ende-anzeige" hidden>
         <div id="hinweis-bild" class="pokal" aria-hidden="true"></div>
         <p id="hinweis-titel"></p>
