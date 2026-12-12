@@ -1,0 +1,56 @@
+/* Handy – Reanimation (ergänzt handy.css) */
+.bildkarte{width:100%;border-radius:12px;display:block;margin:0 0 10px;aspect-ratio:3/2;object-fit:cover;background:#E3ECF5}
+.zeitchip{display:inline-block;background:#1F4E78;color:#fff;border-radius:999px;padding:2px 12px;font-weight:700;font-size:15px;margin-bottom:6px}
+.fortschritt{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:#5B6B77;margin:2px 0 6px}
+.zweiknopf{display:flex;gap:10px;margin-top:12px}
+.zweiknopf button{flex:1;padding:16px 8px;font-size:19px;font-weight:700;border-radius:12px}
+.k-richtig{background:#E2EFDA;color:#1E5E2E;border:2px solid #7FB069!important}
+.k-falsch{background:#FCE4E4;color:#8E1B1B;border:2px solid #E08585!important}
+.rueck{border-radius:12px;padding:12px 14px;margin:10px 0}
+.rueck.gut{background:#E2EFDA;color:#1E5E2E}
+.rueck.schlecht{background:#FCE4E4;color:#8E1B1B}
+.rueck b{display:block;margin-bottom:4px}
+.grund-richtig{background:#E2EFDA!important;border-color:#7FB069!important}
+.grund-falsch{background:#FCE4E4!important;border-color:#E08585!important}
+.pause{background:#FFF2CC;border-radius:14px;padding:18px;text-align:center;font-size:18px}
+.pause .gross-zahl{font-size:48px;font-weight:800;color:#7A5200}
+.stichworte{margin:8px 0 0;padding-left:22px}
+.stichworte li{margin:6px 0;font-size:18px;font-weight:600}
+/* Takt-Trainer */
+.taktknopf{display:block;width:72vw;max-width:300px;aspect-ratio:1;margin:14px auto;border-radius:50%;font-size:26px;font-weight:800;color:#fff;background:#C0392B;box-shadow:0 8px 0 #7B241C;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.taktknopf:active,.taktknopf.gedrueckt{transform:translateY(6px);box-shadow:0 2px 0 #7B241C}
+.taktknopf.beatmen{background:#2E75B6;box-shadow:0 8px 0 #1F4E78}
+.zaehler{text-align:center;font-size:22px;font-weight:700;margin:4px 0}
+.freq{text-align:center;font-size:44px;font-weight:800;line-height:1.1}
+.freq small{display:block;font-size:15px;font-weight:600;color:#5B6B77}
+.freq.gruen{color:#1E7B34}.freq.orange{color:#B85C00}.freq.grau{color:#7A8792}
+.ergebnis{text-align:center}
+.ergebnis .medaille{font-size:64px;line-height:1.1}
+/* Rea-Team */
+.rolle{border-radius:14px;color:#fff;padding:12px 14px;margin:10px 0 6px}
+.rolle .r-name{font-size:22px;font-weight:800}
+.rolle p{margin:4px 0 0;font-size:16px}
+.rolle.L{background:#1F4E78}.rolle.D{background:#C0392B}.rolle.N{background:#2E8B57}.rolle.A{background:#B9770E}.rolle.NA{background:#6C3483}.rolle.H{background:#5D6D7E}
+.team{list-style:none;padding:0;margin:6px 0}
+.team li{display:flex;justify-content:space-between;padding:6px 8px;border-bottom:1px solid #E1E8EF;font-size:17px}
+.team li.ich{font-weight:700}
+.feed{list-style:none;padding:0;margin:0}
+.feed li{padding:7px 10px;border-radius:8px;margin:5px 0;font-size:16px;background:#EEF3F8}
+.feed li.ok{background:#E2EFDA}.feed li.falsch{background:#FCE4E4}.feed li.wendung{background:#FFF2CC;font-weight:700}
+.aed{background:#1E2B33;color:#7CDA8B;font-family:Consolas,monospace;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:17px}
+.aed b{color:#fff}
+.tipp{background:#FFF2CC;border:2px solid #E0B000;border-radius:12px;padding:10px 12px;margin:8px 0}
+.verstanden{display:block;width:100%;padding:22px;font-size:24px;font-weight:800;background:#2E8B57;color:#fff;border-radius:14px;margin:10px 0}
+.knoepfe{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.knoepfe button{padding:14px;font-size:17px;font-weight:600;text-align:left;background:#EEF3F8;border:2px solid #C8D6E5;color:#1E2B33}
+.knoepfe.gesperrt button{opacity:.4}
+.freileiste{height:8px;border-radius:4px;background:#2E8B57;transition:width .25s linear;margin-top:4px}
+.uhrzeile{display:flex;justify-content:space-between;font-weight:700;font-size:18px;color:#1F4E78;margin:4px 0}
+.blitz-gut{animation:gut .6s}.blitz-schlecht{animation:schlecht .6s}
+@keyframes gut{0%{background:#7CDA8B}100%{background:inherit}}
+@keyframes schlecht{0%{background:#F26B6B}100%{background:inherit}}
+.gruppenchip{display:inline-block;color:#fff;border-radius:999px;padding:4px 14px;font-weight:800;font-size:18px}
+.rolle.schmal{padding:6px 12px;margin:6px 0}.rolle.schmal .r-name{font-size:18px}
+.teamchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.teamchip{border-radius:999px;padding:4px 10px;font-size:15px;font-weight:600;color:#fff;background:#5D6D7E}
+.teamchip.D{background:#C0392B}.teamchip.N{background:#2E8B57}.teamchip.A{background:#B9770E}.teamchip.NA{background:#6C3483}.teamchip.H{background:#5D6D7E}

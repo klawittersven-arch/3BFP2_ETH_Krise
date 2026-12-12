@@ -1,0 +1,53 @@
+/* Handy – KB III Woche 6 */
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Calibri,Arial,sans-serif;background:#F2F5F9;color:#1E2B33;font-size:17px;line-height:1.45}
+main{max-width:560px;margin:0 auto;padding:10px 12px 40px}
+.leiste{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1F4E78;color:#fff;font-size:15px}
+.leiste .wer{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{padding:3px 10px;border-radius:999px;color:#fff;font-weight:700;font-size:14px}
+.punkt{width:11px;height:11px;border-radius:50%;display:inline-block}
+.punkt.an{background:#7CDA8B}.punkt.aus{background:#F26B6B}
+.karte{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.karte.mitte{text-align:center;padding:28px 16px}
+h1{font-size:26px;margin:0 0 4px;color:#1F4E78}
+h2{font-size:21px;margin:4px 0 10px;color:#1F4E78}
+h2.frage{color:#1E2B33;font-size:20px}
+label{display:block;font-weight:600;margin:14px 0 4px}
+input{font-size:19px;padding:10px 12px;border:2px solid #9DB3C8;border-radius:10px;width:100%}
+button{font:inherit;cursor:pointer;border:none;border-radius:12px}
+button.gross{display:block;width:100%;margin:16px 0 4px;padding:14px;font-size:19px;font-weight:700;background:#1F4E78;color:#fff}
+button.zweit{display:block;width:100%;margin:10px 0 0;padding:12px;font-size:17px;font-weight:600;background:#E3ECF5;color:#1F4E78}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.antwort{display:block;width:100%;text-align:left;margin:8px 0;padding:13px 14px;font-size:17px;background:#EEF3F8;color:#1E2B33;border:2px solid #C8D6E5}
+button.antwort:active{background:#DDE8F3}
+.fehler{color:#B42318;font-weight:600;min-height:1.2em}
+.hinweis{text-align:center;color:#5B6B77;margin-top:40px}
+.klein{font-size:15px;color:#5B6B77}
+.ok{color:#1E7B34;font-weight:700}
+.falsch{color:#B42318;font-weight:700}
+.warnung{color:#9A6700;font-weight:700}
+.uhr{font-size:22px;font-weight:700;color:#1F4E78;text-align:center;margin:10px 0}
+.gruppenkopf{display:flex;align-items:center;gap:14px;border-radius:14px;color:#fff;padding:14px 16px;margin:12px 0 0}
+.gross-emoji{font-size:44px;line-height:1}
+.buchstabe{margin:0;font-size:24px;font-weight:800}
+.thema{margin:0;font-size:18px;font-weight:600}
+.schritte{display:flex;gap:6px;padding:0;margin:0 0 12px;list-style:none;flex-wrap:wrap}
+.schritte li{flex:1 1 40%;font-size:14px;padding:6px 8px;border-radius:8px;background:#EEF1F4;color:#7A8792}
+.schritte li.jetzt{background:#FFF2CC;color:#7A5200;font-weight:700}
+.schritte li.erledigt{background:#E2EFDA;color:#2E6B1F}
+.mitglieder{list-style:none;padding:0;margin:10px 0}
+.mitglieder li{padding:4px 0;font-size:17px}
+.mitglieder li.ich{font-weight:700}
+.herzen{font-size:18px;margin:0 0 6px}
+.vortrag{background:#DDEBF7;border-radius:12px;padding:12px 14px;margin:6px 0 10px}
+.vortrag ol{margin:6px 0 0;padding-left:22px}
+.vortrag li{margin:6px 0;font-size:18px}
+.ereignis{border-top:1px solid #E1E8EF;padding:10px 0}
+.wahl{display:flex;flex-direction:column;gap:6px}
+.wahl button{padding:10px;background:#EEF3F8;border:2px solid #C8D6E5;font-size:16px}
+.wahl button.gewaehlt{background:#1F4E78;color:#fff;border-color:#1F4E78}
+.frage-bestaetigen{background:#FFF2CC;border-radius:12px;padding:10px 12px;margin-top:12px}
+.zusatz{border:2px dashed #2E75B6}
+/* Gleicher Name schon im Raum: „Sind Sie das?“ */
+.namensfrage{margin:14px 0 6px;padding:12px 14px;border:2px solid #C55A11;border-radius:10px;background:#FFF4EA}
+.namensfrage p{margin:0 0 4px;font-weight:600}

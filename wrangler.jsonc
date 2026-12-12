@@ -1,0 +1,27 @@
+// Cloudflare-Konfiguration: ETH (2. AJ, 3BFP2) · Quiz „Krise und Glaube“ am Handy mit Beamer-Ansicht.
+// Aufbau wie die Reanimations-Stunde in „kb3-notfall“, aber als eigenes Projekt.
+// Das Cloudflare-Projekt „eth-krise“ wird einmal mit diesem GitHub-Repository verknüpft;
+// danach geht jede Änderung nach ca. einer Minute automatisch online.
+{
+  "name": "eth-krise",
+  "main": "worker/src/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Die Web-App (Ordner docs/) liefert der Worker selbst aus.
+  "assets": { "directory": "./docs", "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "RAUM", "class_name": "EthRaum" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["EthRaum"] }
+  ],
+  "vars": {
+    // So lange gibt es einen Raum; danach wird alles automatisch gelöscht.
+    "LEBENSDAUER_MINUTEN": "360"
+  },
+  // Keine Protokolle bei Cloudflare speichern (enthielten sonst Namen).
+  "observability": { "enabled": false }
+}

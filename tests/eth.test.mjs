@@ -1,0 +1,98 @@
+/* ETH-Quiz „Krise und Glaube“: Inhalte, Spielstand und Worker prüfen (ohne wrangler).
+ * node tests/eth.test.mjs */
+import { register } from 'node:module';
+register('./cf-stub.mjs', import.meta.url);
+const S = await import('../docs/spiel.js');
+const E = await import('../docs/eth-quiz.js');
+const W = await import('../worker/src/index.js');
+
+let ok = 0, nok = 0;
+const pruefe = (b, t) => { if (b) ok++; else { nok++; console.log('  ✗ ' + t); } };
+
+/* ---------- Inhalte ---------- */
+const schritte = [];
+for (const a of E.ETH.aufgaben) for (const s of a.kette || [a]) schritte.push(s);
+pruefe(schritte.length === E.schritteZaehlen(), 'Zahl der Schritte');
+pruefe(schritte.length >= 15 && schritte.length <= 40, 'zwischen 15 und 40 Schritten (' + schritte.length + ')');
+pruefe(new Set(schritte.map((s) => s.id)).size === schritte.length, 'Kennungen eindeutig');
+for (const s of schritte) {
+  pruefe(/^[a-z0-9_]{1,20}$/.test(s.id), s.id + ': Kennung passt zur Meldung');
+  pruefe(Array.isArray(s.optionen) && s.optionen.length >= 2 && s.optionen.length <= 5, s.id + ': 2–5 Antworten');
+  pruefe(Number.isInteger(s.loesung) && s.loesung >= 0 && s.loesung < s.optionen.length, s.id + ': Lösung gültig');
+  pruefe(typeof s.warum === 'string' && s.warum.length > 10, s.id + ': Erklärung vorhanden');
+  pruefe(!!E.ETH_NAMEN[s.id], s.id + ': Name für „Häufige Fehler“');
+}
+pruefe(E.ETH.aufgaben.some((a) => a.kette), 'Ketten (Ressource/Belastung → Frage) vorhanden');
+pruefe(schritte.filter((s) => s.id.startsWith('kw')).some((s) => s.loesung === 0) && schritte.filter((s) => s.id.startsWith('kw')).some((s) => s.loesung === 1), 'Krisen- und Warnzeichen gemischt');
+const team = schritte.find((s) => s.optionen.some((o) => /^T – Trost/.test(o)));
+pruefe(team && team.optionen.slice(0, 4).join('|') === 'T – Trost|E – Entscheidung|A – Angst|M – Medizin', 'TEAM-Knöpfe in der Reihenfolge T, E, A, M');
+
+/* ---------- Anmeldung (Vorname reicht, gleicher Name → Rückfrage) ---------- */
+const st = S.neuerStand();
+pruefe(S.anmelden(st, 'eeeeeeee1', 'Mira', false, 0).ok, 'Vorname allein reicht');
+S.anmelden(st, 'eeeeeeee2', 'Tom', false, 0);
+const doppelt = S.anmelden(st, 'eeeeeeee3', 'mira', false, 1);
+pruefe(!doppelt.ok && doppelt.grund === 'name' && doppelt.vorhanden === 'Mira', 'gleicher Vorname → Rückfrage');
+pruefe(S.anmelden(st, 'eeeeeeee3', 'Mira K.', false, 1).ok, 'mit Anfangsbuchstabe geht es');
+const ich = S.anmelden(st, 'eeeeeeee4', 'Mira', true, 2);
+pruefe(ich.ok && ich.geraeteId === 'eeeeeeee1', '„Ja, das bin ich“ übernimmt den Eintrag');
+
+/* ---------- Meldungen ---------- */
+pruefe(S.melden(st, 'eeeeeeee1', { teil: 'eth', stand: 5, gesamt: 23, herzen: 2, status: 'arbeitet', fehler: ['kw2', 'rb3f'] }, 10), 'Meldung arbeitet');
+pruefe(st.personen.eeeeeeee1.eth.fehler.kw2 === 1 && st.personen.eeeeeeee1.eth.fehler.rb3f === 1, 'Fehler gezählt');
+pruefe(S.melden(st, 'eeeeeeee1', { teil: 'eth', stand: 23, gesamt: 23, herzen: 2, status: 'fertig' }, 20), 'Meldung fertig');
+pruefe(S.melden(st, 'eeeeeeee1', { teil: 'eth', stand: 0, gesamt: 23, herzen: 3, status: 'arbeitet' }, 30) && st.personen.eeeeeeee1.eth.status === 'fertig', 'Stand geht nie zurück');
+pruefe(st.personen.eeeeeeee1.eth.fertigUm === 20, 'Zeitpunkt „fertig“ bleibt');
+pruefe(!S.melden(st, 'eeeeeeee2', { teil: 'eth', stand: 99, gesamt: 23, herzen: 3, status: 'arbeitet' }, 31), 'ungültiger Stand abgelehnt');
+pruefe(!S.melden(st, 'eeeeeeee2', { teil: 'eth', stand: 3, gesamt: 23, herzen: 3, status: 'quatsch' }, 31), 'ungültiger Status abgelehnt');
+pruefe(!S.melden(st, 'eeeeeeee2', { teil: 'rea', stand: 3, gesamt: 23, herzen: 3, status: 'arbeitet' }, 31), 'fremder Teil abgelehnt');
+pruefe(!S.melden(st, 'unbekannt1', { teil: 'eth', stand: 3, gesamt: 23, herzen: 3, status: 'arbeitet' }, 31), 'unbekanntes Gerät abgelehnt');
+S.melden(st, 'eeeeeeee2', { teil: 'eth', stand: 3, gesamt: 23, herzen: 3, status: 'arbeitet', fehler: ['<script>', 'kw2'] }, 32);
+pruefe(!st.personen.eeeeeeee2.eth.fehler['<script>'] && st.personen.eeeeeeee2.eth.fehler.kw2 === 1, 'nur gültige Fehler-Kennungen');
+const ans = S.beamerAnsicht(st, 40, new Set(['eeeeeeee1']));
+pruefe(ans.personen.find((p) => p.id === 'eeeeeeee1').eth.status === 'fertig', 'Beamer sieht ETH-Stand');
+pruefe(ans.personen.find((p) => p.id === 'eeeeeeee3').eth === null, 'ohne Quiz: eth = null');
+pruefe(ans.personen.find((p) => p.id === 'eeeeeeee1').online && !ans.personen.find((p) => p.id === 'eeeeeeee2').online, 'online-Anzeige');
+
+/* ---------- Lehrkraft ---------- */
+pruefe(S.lehrer(st, { typ: 'medaille', id: 'eeeeeeee1', keine: true }) && st.personen.eeeeeeee1.keineMedaille, '⛔ Keine Medaille');
+pruefe(S.lehrer(st, { typ: 'medaille', id: 'eeeeeeee1', keine: false }) && !st.personen.eeeeeeee1.keineMedaille, 'Medaille wieder erlaubt');
+pruefe(S.lehrer(st, { typ: 'entfernen', id: 'eeeeeeee2' }) && !st.personen.eeeeeeee2 && st.entfernt.eeeeeeee2, 'Entfernen');
+pruefe(!S.anmelden(st, 'eeeeeeee2', 'Tom', false, 50).ok, 'entferntes Gerät kann nicht wieder rein');
+pruefe(!S.lehrer(st, { typ: 'phase' }), 'unbekannte Aktion abgelehnt');
+
+/* ---------- Worker (Durable Object mit Speicher-Nachbau) ---------- */
+function neuesObjekt() {
+  const m = new Map();
+  const storage = { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async (k) => m.delete(k), deleteAll: async () => m.clear(), setAlarm: async () => {} };
+  return new W.EthRaum({ storage, getWebSockets: () => [], setWebSocketAutoResponse: () => {}, acceptWebSocket: () => {} }, {});
+}
+const o = neuesObjekt();
+const SCHL = 'A'.repeat(32);
+pruefe((await o.anlegen('1234', SCHL, 60000)).ok, 'Raum anlegen');
+pruefe(!(await o.anlegen('1234', SCHL, 60000)).ok, 'belegter Raum nicht doppelt');
+pruefe((await o.anmelden('geraet0001', 'Lea', false)).geraeteId === 'geraet0001', 'Anmelden im Worker');
+const d2 = await o.anmelden('geraet0002', 'lea', false);
+pruefe(!d2.ok && d2.grund === 'name', 'gleicher Name im Worker → Rückfrage');
+pruefe((await o.melden('geraet0001', { teil: 'eth', stand: 23, gesamt: 23, herzen: 1, status: 'fertig' })).ok, 'Melden im Worker');
+pruefe((await o.stand('B'.repeat(32))).grund === 'schluessel', 'falscher Schlüssel abgelehnt');
+const bs = await o.stand(SCHL);
+pruefe(bs.typ === 'beamer' && bs.personen.length === 1 && bs.personen[0].eth.status === 'fertig', 'Beamer-Stand im Worker');
+pruefe((await o.lehrer(SCHL, { typ: 'medaille', id: 'geraet0001', keine: true })).personen[0].keineMedaille, 'Medaille sperren im Worker');
+pruefe(!(await o.lehrer(SCHL, { typ: 'phase', phase: 'x' })).ok, 'fremde Lehrer-Aktion im Worker abgelehnt');
+pruefe((await o.zustand('geraet0001')).ich.name === 'Lea', 'Handy-Stand im Worker');
+await o.alarm();
+pruefe((await o.stand(SCHL)).grund === 'unbekannt', 'nach Ablauf gelöscht');
+
+/* ---------- Worker: Wege ---------- */
+const env = { RAUM: { idFromName: (n) => n, get: () => o } };
+const r404 = await W.default.fetch(new Request('https://x/api/quatsch'), env);
+pruefe(r404.status === 404, 'unbekannter Weg → 404');
+const r400 = await W.default.fetch(new Request('https://x/api/anmelden', { method: 'POST', body: JSON.stringify({ raum: '12', geraeteId: 'x', name: 'A' }) }), env);
+pruefe(r400.status === 400, 'ungültige Anmeldung → 400');
+const rOpt = await W.default.fetch(new Request('https://x/api/raum', { method: 'OPTIONS' }), env);
+pruefe(rOpt.status === 204 && rOpt.headers.get('Access-Control-Allow-Origin') === '*', 'CORS-Vorabfrage');
+pruefe(W.namePruefen('  Lea   M. ') === 'Lea M.' && W.namePruefen('<b>') === null && W.namePruefen('A') === null, 'Namen prüfen');
+
+console.log((nok ? '❌ ' : '✅ ') + ok + ' Prüfungen bestanden, ' + nok + ' fehlgeschlagen');
+if (nok) process.exit(1);
