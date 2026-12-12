@@ -12,11 +12,14 @@
   "assets": { "directory": "./docs", "binding": "ASSETS" },
   "durable_objects": {
     "bindings": [
-      { "name": "RAUM", "class_name": "EthRaum" }
+      { "name": "RAUM", "class_name": "EthRaum" },
+      // Cannonhill-Arena (Abschluss zum AB „Krise erkennen“): eine Arena je Klasse und Tag
+      { "name": "ARENA", "class_name": "ArenaRaum" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["EthRaum"] }
+    { "tag": "v1", "new_sqlite_classes": ["EthRaum"] },
+    { "tag": "v2", "new_sqlite_classes": ["ArenaRaum"] }
   ],
   "vars": {
     // So lange gibt es eine Klassenliste (je Klasse, Quiz und Tag); danach wird alles automatisch gelöscht.

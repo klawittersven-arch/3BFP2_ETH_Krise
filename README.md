@@ -38,6 +38,28 @@ Vorname und Klasse (3BFP2/1 oder 3BFP2/2); das Handy merkt sich beides („ände
 
 Gespeichert werden nur eine Zufalls-Geräte-ID, der Vorname (ggf. mit Anfangsbuchstabe), die Klasse, der Quiz-Stand und die Kennungen falsch beantworteter Aufgaben – keine Noten. Jede Klassenliste wird nach 16 Stunden automatisch gelöscht (oder vorher über „Liste leeren“). Die Beamer-Seite hat kein Kennwort: Wer die Adresse kennt, sieht die Vornamen des Tages. Cloudflare speichert keine Protokolle (`observability` aus).
 
+## Krisen-Arena (Handy-Spiel zum AB „Krise erkennen“)
+
+Spiel nach **Cannonhill** (Spielkern kopiert aus KBS-Cannonhill), stark vereinfacht. Ersetzt das Quiz „Krise erkennen“ als Abschluss des AB.
+
+- **Handy:** https://eth-krise.klawittersven.workers.dev/arena/ (QR-Code auf dem AB; Klasse wird am Handy gewählt)
+- **Beamer 3BFP2/1:** https://eth-krise.klawittersven.workers.dev/arena/beamer?klasse=1
+- **Beamer 3BFP2/2:** https://eth-krise.klawittersven.workers.dev/arena/beamer?klasse=2
+
+Ablauf:
+1. Vorname (bei gleichem Vornamen + Anfangsbuchstabe des Nachnamens) und Klasse – kein Raumcode, eine Arena je Klasse und Tag.
+2. **Code-Schloss:** für die 10 Chat-Nachrichten aus Aufgabe 1 je einen Buchstaben antippen (G · D · V · K · –).
+   Rückmeldung nur „x von 10 richtig“, nach einem Fehlversuch 10 Sekunden warten. Vertretbare Antworten zählen auch
+   (Liste `SCHLOSS` in `worker/src/arena.js`).
+3. **Lobby:** Sobald 2 oder mehr warten, startet nach 5 Sekunden eine Runde – bis zu 4 Panzer je Map, mehrere Maps gleichzeitig.
+   Wer gerade spielt, steigt nicht in laufende Runden ein.
+4. **Runde:** 60 Sekunden, nur Raketen, kein Wind, kein Wetter, alle 3 Sekunden wird automatisch gefeuert; ab 50 Sekunden Geschossregen.
+   Wer zerstört wird, kommt zurück in die Lobby; der Letzte (bzw. wer nach 60 s die meiste Energie hat) bekommt **+1 Sieg** und kommt danach auch zurück.
+5. **Beamer:** Bestenliste nach Siegen (🏆 Platz 1, 🥇🥈🥉 Platz 2–4, 👍 Platz 5; bei Gleichstand gleicher Platz).
+   Namen antippen: ⛔ keine Medaille oder entfernen. „🏁 Spiel beenden“ → Siegerehrung (danach „Weiterspielen“ möglich). Menü: Vollbild, QR groß, Liste leeren, andere Klasse.
+
+Gespeichert werden nur Vorname, Siege und ob das Schloss offen ist – nach 16 Stunden wird alles gelöscht.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -49,6 +71,10 @@ Gespeichert werden nur eine Zufalls-Geräte-ID, der Vorname (ggf. mit Anfangsbuc
 | `docs/config.js` | Adressen und Namensfilter |
 | `worker/src/index.js` | Cloudflare-Worker mit Durable Object `EthRaum` (eine Liste je Klasse, Quiz und Tag) |
 | `tests/eth.test.mjs` | Prüfungen: `node tests/eth.test.mjs` |
+| `docs/arena/` | Krisen-Arena: Handy (`index.html`, `js/arena-handy.js`), Beamer (`beamer.html`, `js/arena-beamer.js`), Spielkern `js/spiel/` und Grafiken `img/` aus KBS-Cannonhill |
+| `worker/src/arena.js` | Durable Object `ArenaRaum`: Schloss, Lobby, Maps, Takt (20/s), Siege |
+| `tests/arena.test.mjs` | Simulation mit Bot-Handys und echtem Spielkern: `node tests/arena.test.mjs` |
+| `tests/arena-e2e.mjs` | Browser-Test mit Playwright (Handys + Beamer) |
 
 ## Einmalig einrichten (Cloudflare)
 
@@ -57,3 +83,10 @@ Gespeichert werden nur eine Zufalls-Geräte-ID, der Vorname (ggf. mit Anfangsbuc
 3. Deploy. Danach geht jede Änderung an `main` nach ca. einer Minute automatisch online.
 
 Aufbau wie die Reanimations-Stunde im Projekt `kb3-notfall`, aber als eigenes Projekt.
+
+## Danksagung (Krisen-Arena)
+
+- **Dirk Plate** – Cannonhill (Programmierung), **Heiko Plate** – Sound und Musik. Spiellogik und Grafiken
+  (`docs/arena/img/`) stammen aus dem Original und werden mit Erlaubnis verwendet (übernommen aus KBS-Cannonhill).
+- **univrsal** – SDL2-Portierung [cannonhill-sdl](https://github.com/univrsal/cannonhill-sdl).
+- **Kazuhiko Arase** – [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, siehe `docs/arena/js/vendor/`).

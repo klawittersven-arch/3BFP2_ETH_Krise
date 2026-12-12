@@ -1,0 +1,240 @@
+// Tests für die Krisen-Arena: Schloss, Namen, Map-Aufteilung und eine echte Simulation
+// (Server-Objekt + Bot-Handys mit dem echten Spielkern, verkürzte Runden).
+//   node tests/arena.test.mjs
+import { register } from 'node:module';
+register('./cf-stub.mjs', import.meta.url);
+const A = await import('../worker/src/arena.js');
+const { NetzSpiel } = await import('../docs/arena/js/spiel/netzspiel.js');
+
+let ok = 0, fehler = 0;
+function pruefe(bed, text) {
+  if (bed) ok++;
+  else { fehler++; console.log('✗', text); }
+}
+const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// --- Schloss -------------------------------------------------------------------------
+const LSG = ['–', 'K', '–', 'V', 'K', '–', '–', 'D', 'G', 'D'];
+pruefe(A.schlossPruefen(LSG).ok && A.schlossPruefen(LSG).richtig === 10, 'Musterlösung öffnet');
+pruefe(A.schlossPruefen(['–', 'G', '–', 'V', 'D', 'V', '–', 'D', 'V', 'G']).ok, 'vertretbare Alternativen öffnen');
+pruefe(A.schlossPruefen(['–', 'G', '–', 'V', 'G', '–', '–', 'D', 'G', 'V']).ok, 'weitere Alternativen öffnen');
+const fast = [...LSG]; fast[7] = 'G';
+pruefe(!A.schlossPruefen(fast).ok && A.schlossPruefen(fast).richtig === 9, '9 von 10');
+pruefe(A.schlossPruefen(Array(10).fill('–')).richtig === 4, 'alles „–“ → 4 von 10');
+pruefe(!A.schlossPruefen(['K']).ok && A.schlossPruefen(null).richtig === 0, 'falsche Länge');
+pruefe(!A.BUCHSTABEN.includes('W') && A.BUCHSTABEN.length === 5, 'nur G D V K –');
+for (const erlaubt of A.SCHLOSS) pruefe(erlaubt.every((b) => A.BUCHSTABEN.includes(b)), 'Schloss nutzt nur antippbare Buchstaben');
+
+// --- Namen ---------------------------------------------------------------------------
+pruefe(A.normalisiereName('lena', 'm') === 'Lena M.', 'Name mit Initial');
+pruefe(A.normalisiereName('  lena ', '') === 'Lena', 'Vorname allein');
+pruefe(A.normalisiereName('L', '') === null, 'zu kurz');
+pruefe(A.normalisiereName('Lena1', '') === null, 'Ziffern abgelehnt');
+pruefe(A.normalisiereName('Ana-Maria', 'k') === 'Ana-Maria K.', 'Bindestrich');
+
+// --- Maps ----------------------------------------------------------------------------
+const groessen = (n) => A.teileMaps([...Array(n).keys()]).map((g) => g.length);
+pruefe(JSON.stringify(groessen(1)) === '[]', '1 → keine Map');
+pruefe(JSON.stringify(groessen(2)) === '[2]', '2 → eine Map');
+pruefe(JSON.stringify(groessen(4)) === '[4]', '4 → eine Map');
+pruefe(JSON.stringify(groessen(5)) === '[3,2]', '5 → 3+2');
+pruefe(JSON.stringify(groessen(9)) === '[3,3,3]', '9 → 3+3+3');
+pruefe(JSON.stringify(groessen(20)) === '[4,4,4,4,4]', '20 → 5 Maps');
+for (let n = 2; n <= 60; n++) pruefe(groessen(n).every((g) => g >= 2 && g <= 4) && groessen(n).reduce((a, b) => a + b, 0) === n, `Aufteilung ${n}`);
+
+// --- Simulation ----------------------------------------------------------------------
+A.OPTIONEN.ende = 14;       // verkürzt für den Test (echt: 60 s)
+A.OPTIONEN.suddenDeath = 8;
+
+function fakeCtx() {
+  const store = new Map();
+  let alarm = null;
+  return {
+    storage: {
+      get: async (k) => store.get(k),
+      put: async (k, v) => void store.set(k, structuredClone(v)),
+      getAlarm: async () => alarm,
+      setAlarm: async (t) => void (alarm = t),
+      deleteAll: async () => store.clear(),
+    },
+    blockConcurrencyWhile: (fn) => fn(),
+    store,
+  };
+}
+
+/** Ein Socket-Paar: server = was das Durable Object sieht, client = Test-Seite */
+function paar() {
+  const hoerer = { message: [], close: [], error: [] };
+  const client = { inbox: [], offen: true, beiNachricht: null, code: null };
+  const server = {
+    addEventListener: (t, fn) => hoerer[t].push(fn),
+    send: (text) => {
+      if (!client.offen) throw new Error('zu');
+      const n = JSON.parse(text);
+      client.inbox.push(n);
+      client.beiNachricht?.(n);
+    },
+    close: (code) => {
+      if (!client.offen) return;
+      client.offen = false;
+      client.code = code;
+      hoerer.close.forEach((fn) => fn());
+    },
+  };
+  client.sende = (n) => client.offen && hoerer.message.forEach((fn) => fn({ data: JSON.stringify(n) }));
+  client.trenne = () => { client.offen = false; hoerer.close.forEach((fn) => fn()); };
+  return { server, client };
+}
+
+const ctx = fakeCtx();
+const raum = new A.ArenaRaum(ctx, {});
+await raum.geladen;
+
+function beamer() {
+  const { server, client } = paar();
+  raum.verbinde(server);
+  client.sende({ typ: 'hallo', rolle: 'beamer' });
+  client.letzterStand = () => [...client.inbox].reverse().find((n) => n.typ === 'stand');
+  return client;
+}
+
+/** Bot-Handy: meldet sich an, rechnet die Partien mit dem echten Spielkern, stellt zufällig ein */
+function bot(vorname, initial, id) {
+  const { server, client } = paar();
+  const b = { client, vorname, id: id || 'bot-' + vorname.toLowerCase() + '-0001', nr: null, netz: null, zustand: null, siege: 0, ergebnisse: [], pruefsummen: new Map(), raus: 0, runden: new Set() };
+  raum.verbinde(server);
+  client.beiNachricht = (n) => {
+    if (n.typ === 'willkommen') { b.nr = n.nr; b.name = n.name; b.schlossOffen = n.schloss; }
+    if (n.typ === 'zustand') {
+      b.zustand = n;
+      if (n.zustand === 'lobby' && b.netz) b.netz = null;
+    }
+    if (n.typ === 'schloss') b.schlossAntwort = n;
+    if (n.typ === 'spiel') {
+      b.runden.add(n.s);
+      b.netz = new NetzSpiel(n, {
+        beiEnde: (e) => { b.pruefsummen.set(n.s, e.h); client.sende({ typ: 'ende', s: n.s, ...e }); },
+      });
+      b.rausGemeldet = false;
+    }
+    if (n.typ === 't' && b.netz && n.s === b.netz.id) b.netz.takt(n.n, n.e);
+    if (n.typ === 'ergebnis') b.ergebnisse.push(n);
+  };
+  client.sende({ typ: 'hallo', rolle: 'handy', id: b.id, vorname, initial });
+  b.schritt = (jetzt) => {
+    if (!b.netz) return;
+    b.netz.laufe(jetzt);
+    const s = b.netz.spiel;
+    const p = s.panzer.find((q) => q.nr === b.nr);
+    if (Math.random() < 0.02) client.sende({ typ: 'e', s: b.netz.id, w: Math.floor(Math.random() * 77), k: 10 + Math.floor(Math.random() * 41) });
+    if (p && !p.aktiv && s.phase !== 'ende' && !b.rausGemeldet) { b.rausGemeldet = true; b.raus++; client.sende({ typ: 'raus', s: b.netz.id }); }
+  };
+  return b;
+}
+
+const tafel = beamer();
+const bots = [bot('Lena', ''), bot('Tom', ''), bot('Ali', ''), bot('Mia', ''), bot('Ben', '')];
+pruefe(bots.every((b) => b.nr), 'alle angemeldet');
+pruefe(bots[0].name === 'Lena' && !bots[0].schlossOffen, 'Name und Schloss zu');
+
+// gleicher Vorname → Namensfrage, mit Initial geht es
+const doppelt = paar();
+raum.verbinde(doppelt.server);
+doppelt.client.sende({ typ: 'hallo', rolle: 'handy', id: 'bot-zweite-lena-01', vorname: 'lena' });
+pruefe(doppelt.client.inbox.some((n) => n.typ === 'namensfrage' && n.name === 'Lena') && doppelt.client.code === 4005, 'gleicher Vorname → Namensfrage');
+const lenaK = bot('Lena', 'k', 'bot-lena-k-000001');
+pruefe(lenaK.name === 'Lena K.', 'mit Anfangsbuchstabe zugelassen');
+
+// Schloss: falsch → x von 10 + Sperre, dann richtig
+bots[0].client.sende({ typ: 'schloss', code: fast });
+pruefe(bots[0].schlossAntwort && !bots[0].schlossAntwort.ok && bots[0].schlossAntwort.richtig === 9 && bots[0].schlossAntwort.warten === 10000, 'falsch → 9 von 10, 10 s warten');
+bots[0].client.sende({ typ: 'schloss', code: LSG });
+pruefe(!bots[0].schlossAntwort.ok && bots[0].schlossAntwort.warten > 0 && bots[0].schlossAntwort.richtig === undefined, 'während der Sperre keine Prüfung');
+raum.spieler.get(bots[0].id).gesperrtBis = 0;
+for (const b of bots) b.client.sende({ typ: 'schloss', code: LSG });
+pruefe(bots.every((b) => b.schlossAntwort.ok && b.zustand?.schloss), 'alle Schlösser offen');
+lenaK.client.sende({ typ: 'schloss', code: ['–', 'G', '–', 'V', 'D', 'V', '–', 'D', 'V', 'G'] });
+
+// Countdown → Maps
+await warte(300);
+pruefe(raum.countdownBis !== null, 'Countdown läuft (≥ 2 in der Lobby)');
+pruefe(bots.every((b) => b.zustand.startInMs > 0), 'Handys sehen den Countdown');
+pruefe(tafel.letzterStand()?.startInMs > 0, 'Beamer sieht den Countdown');
+
+// Bots laufen lassen (60 Bilder/s wie im Browser)
+const takt = setInterval(() => { const j = performance.now(); for (const b of [...bots, lenaK]) b.schritt(j); }, 16);
+await warte(5500);
+const maps1 = [...raum.partien.values()];
+pruefe(maps1.length === 2 && maps1.every((p) => p.mitglieder.length === 3), '6 Spieler → 2 Maps à 3');
+pruefe([...bots, lenaK].every((b) => b.netz), 'alle haben ein Spiel');
+
+// Wer jetzt dazukommt, wartet in der Lobby (kein Einstieg in laufende Runden)
+const spaet = bot('Zoe', '');
+spaet.client.sende({ typ: 'schloss', code: LSG });
+const takt2 = setInterval(() => spaet.schritt(performance.now()), 16);
+pruefe(spaet.zustand.zustand === 'lobby' && !spaet.netz, 'Nachzügler wartet in der Lobby');
+
+// Runden bis zum Ende laufen lassen (14 s + Vorlauf + Nachlauf)
+await warte(21000);
+const alle = [...bots, lenaK, spaet];
+const ersteRunden = maps1.map((p) => p.id);
+pruefe(maps1.every((p) => p.ergebnis), 'beide Maps haben einen Sieger: ' + maps1.map((p) => p.ergebnis && p.ergebnis.name + ' (' + p.ergebnis.grund + ')').join(', '));
+console.log('Runde 1:', maps1.map((p) => p.ergebnis && p.ergebnis.name + ' (' + p.ergebnis.grund + ', Takt ' + p.takt + ')').join(' · '), '– raus:', alle.map((b) => b.name + ':' + b.raus).join(' '));
+const summeSiege = [...raum.spieler.values()].reduce((a, s) => a + s.siege, 0);
+pruefe(summeSiege >= 2, 'Siege gutgeschrieben: ' + summeSiege);
+// Gleiche Prüfsumme bei allen, die das Ende einer Partie erlebt haben
+for (const pid of ersteRunden) {
+  const h = alle.map((b) => b.pruefsummen.get(pid)).filter((x) => x !== undefined);
+  pruefe(h.length >= 1 && h.every((x) => x === h[0]), `Partie ${pid}: alle rechnen gleich (${h.length} Meldungen)`);
+}
+pruefe(alle.some((b) => b.raus > 0) || maps1.every((p) => p.ergebnis.grund === 'zeit'), 'Zerstörte gehen zurück in die Lobby (oder Zeitende)');
+pruefe(spaet.runden.size >= 1, 'Nachzügler spielt inzwischen mit');
+const st = tafel.letzterStand();
+pruefe(st && st.spieler.length === 7 && st.spieler.filter((s) => s.schloss).length === 7, 'Beamer-Stand vollständig');
+
+// ⛔ und Spiel beenden → Siegerehrung
+const bester = [...raum.spieler.values()].sort((a, b) => b.siege - a.siege)[0];
+tafel.sende({ typ: 'medaille', id: bester.id, keine: true });
+pruefe(raum.spieler.get(bester.id).keineMedaille, '⛔ gesetzt');
+tafel.sende({ typ: 'beenden' });
+pruefe(raum.phase === 'beendet' && raum.partien.size === 0, 'Spiel beendet, keine Maps');
+const bBester = alle.find((b) => b.id === bester.id);
+pruefe(bBester.zustand.phase === 'beendet' && bBester.zustand.platz === null, '⛔ → kein Platz');
+const mitPlatz = alle.filter((b) => b.zustand.platz);
+pruefe(mitPlatz.length >= 1 && mitPlatz.every((b) => b.zustand.platz >= 1), 'Plätze verteilt: ' + mitPlatz.map((b) => b.name + ' ' + b.zustand.platz).join(', '));
+await warte(6000);
+pruefe(raum.partien.size === 0, 'nach dem Beenden startet nichts mehr');
+tafel.sende({ typ: 'medaille', id: bester.id, keine: false });
+pruefe(bBester.zustand.platz === 1, '⛔ zurückgenommen → wieder Platz 1');
+
+// Weiterspielen
+tafel.sende({ typ: 'weiter' });
+await warte(400);
+pruefe(raum.phase === 'offen' && raum.countdownBis !== null, 'Weiterspielen → Countdown');
+
+// Entfernen
+tafel.sende({ typ: 'entfernen', id: spaet.id });
+pruefe(!raum.spieler.has(spaet.id) && spaet.client.inbox.some((n) => n.typ === 'entfernt'), 'Entfernen');
+
+// Wiederverbinden mit gleicher Kennung behält Name, Siege und Schloss
+const tomVorher = raum.spieler.get(bots[1].id).siege;
+bots[1].client.trenne();
+const tomNeu = bot('Tom', '', bots[1].id);
+pruefe(tomNeu.schlossOffen && raum.spieler.get(bots[1].id).siege === tomVorher, 'Wiederverbinden behält Schloss und Siege');
+
+// Speichern übersteht Neustart
+await warte(700);
+const raum2 = new A.ArenaRaum(ctx, {});
+await raum2.geladen;
+pruefe(raum2.spieler.size === raum.spieler.size && raum2.spieler.get(bots[1].id).schloss, 'Neustart: Namen, Siege, Schloss bleiben');
+
+// Liste leeren
+tafel.sende({ typ: 'leeren' });
+pruefe(raum.spieler.size === 0 && bots[2].client.inbox.some((n) => n.typ === 'entfernt' && n.geleert), 'Liste leeren');
+
+clearInterval(takt);
+clearInterval(takt2);
+clearInterval(raum.schleife);
+clearInterval(raum2.schleife);
+console.log(`${ok} Prüfungen bestanden, ${fehler} fehlgeschlagen`);
+process.exit(fehler ? 1 : 0);

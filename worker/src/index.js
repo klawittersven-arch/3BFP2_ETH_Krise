@@ -12,11 +12,15 @@
  *   POST /api/anmelden { raum, geraeteId, name, bestaetigt? }   gleicher Name → 409 { grund: 'name', vorhanden }
  *   POST /api/lehrer   { raum, typ: 'medaille'|'entfernen'|'leeren'|'abfrage', id?, keine? }
  *   POST /api/melden   { raum, geraeteId, teil: 'eth', stand, gesamt, herzen, status, fehler? }
+ *   GET  /api/arena?klasse=1|2                     Cannonhill-Arena (WebSocket, Durable Object „ArenaRaum“ in arena.js)
  *
  * Lehrkraft-Funktionen ohne Kennwort (Svens Vorgabe: die SuS bekommen den Beamer-Link nicht).
  * Datensparsamkeit: Zufalls-Geräte-ID, Vorname (ggf. + Anfangsbuchstabe), Quiz-Stand, Kennungen falscher Antworten. */
 import { DurableObject } from 'cloudflare:workers';
 import * as R from '../../docs/spiel.js';
+import { ArenaRaum } from './arena.js';
+
+export { ArenaRaum };
 
 const RAUM_MUSTER = /^[12]-(krise|glaube)$/;
 const ID_MUSTER = /^[a-z0-9]{8,40}$/;
@@ -68,6 +72,13 @@ export default {
       return new Response('nicht gefunden', { status: 404 });
     }
     try {
+      if (weg === '/api/arena') {
+        // Cannonhill-Arena: eine Arena je Klasse und Tag (kein Raumcode)
+        const klasse = url.searchParams.get('klasse') || '';
+        if (!/^[12]$/.test(klasse)) return new Response('ungültig', { status: 400 });
+        if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Hier geht es nur per WebSocket weiter.', { status: 426 });
+        return env.ARENA.get(env.ARENA.idFromName('arena-' + klasse + '-' + datumBerlin(Date.now()))).fetch(request);
+      }
       if (weg === '/api/ws') {
         const raum = url.searchParams.get('raum') || '';
         if (!RAUM_MUSTER.test(raum)) return new Response('ungültig', { status: 400 });
