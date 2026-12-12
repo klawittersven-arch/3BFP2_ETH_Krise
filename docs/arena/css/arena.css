@@ -2,6 +2,14 @@
 
 .logo::before { content: '💣 '; }
 
+.test-hinweis {
+  background: #fff4d6;
+  border: 1px solid #f0c36d;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.95rem;
+}
+#test-neu { width: 100%; margin-top: 0.8rem; font-size: 0.95rem; }
 .feldtitel {
   font-weight: 600;
   margin-bottom: 0.4rem;

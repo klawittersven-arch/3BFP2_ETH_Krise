@@ -4,10 +4,10 @@
 import { verbinde } from './verbindung.js';
 import { qrcode } from './vendor/qrcode.mjs';
 
-const KLASSEN = { 1: '3BFP2/1', 2: '3BFP2/2' };
+const KLASSEN = { 1: '3BFP2/1', 2: '3BFP2/2', test: 'Testversion' };
 const MEDAILLEN = ['', '🏆', '🥇', '🥈', '🥉', '👍'];
 const params = new URLSearchParams(location.search);
-const KLASSE = /^[12]$/.test(params.get('klasse') || '') ? params.get('klasse') : null;
+const KLASSE = /^([12]|test)$/.test(params.get('klasse') || '') ? params.get('klasse') : null;
 const buehne = document.getElementById('buehne');
 
 let stand = null;
@@ -36,7 +36,7 @@ if (!KLASSE) {
   box.style.paddingTop = '18vh';
   box.append(el('h1', null, 'Krisen-Arena – welche Klasse?'));
   const wahl = el('div', 'ab-wahl');
-  for (const [k, name] of Object.entries(KLASSEN)) {
+  for (const [k, name] of Object.entries(KLASSEN).filter(([k]) => k !== 'test')) {
     const b = el('button', null, name);
     b.onclick = () => (location.search = `?klasse=${k}`);
     wahl.append(b);
@@ -90,6 +90,7 @@ function medaille(s) {
 }
 
 function status(s) {
+  if (s.bot) return s.zustand === 'spiel' ? `🤖 ${s.map || 'Map'}` : '🤖 Lobby';
   if (!s.verbunden) return 'offline';
   if (!s.schloss) return '🔒 Schloss';
   if (s.zustand === 'spiel') return `🎮 ${s.map || 'Map'}`;

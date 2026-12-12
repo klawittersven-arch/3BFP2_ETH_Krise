@@ -19,6 +19,7 @@
 
     <section id="anmeldung" hidden>
       <h1>Mitmachen</h1>
+      <p id="test-hinweis" class="test-hinweis" hidden>🧪 <strong>Testversion</strong> mit Computergegnern – Ablauf wie bei den SuS. Es zählt nur in der Test-Arena.</p>
       <form id="anmelde-form" class="karte" novalidate>
         <label>Vorname
           <input id="feld-vorname" maxlength="15" autocomplete="given-name" autocapitalize="words" spellcheck="false">
@@ -26,7 +27,7 @@
         <label>Erster Buchstabe Ihres Nachnamens
           <input id="feld-initial" maxlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false">
         </label>
-        <div class="feldtitel">Ihre Klasse</div>
+        <div class="feldtitel" id="klassen-titel">Ihre Klasse</div>
         <div class="klassenwahl" id="klassenwahl">
           <button type="button" data-klasse="1">3BFP2/1</button>
           <button type="button" data-klasse="2">3BFP2/2</button>
@@ -54,6 +55,7 @@
         <div id="lobby-countdown" class="lobby-countdown" hidden></div>
       </div>
       <button class="vollbild-knopf" data-vollbild hidden>⛶ Vollbild an</button>
+      <button id="test-neu" class="leise" type="button" hidden>🔄 Test von vorn (neue Anmeldung, Code-Schloss wieder zu)</button>
       <p class="tipp">Sobald zwei oder mehr Personen warten, startet nach 5 Sekunden eine Runde (bis zu 4 Panzer, 60 Sekunden).
         Wer zerstört wird, kommt hierher zurück. Zum Spielen das Handy am besten <strong>quer</strong> halten.</p>
     </section>

@@ -60,6 +60,12 @@ Ablauf:
 
 Gespeichert werden nur Vorname, Siege und ob das Schloss offen ist – nach 16 Stunden wird alles gelöscht.
 
+**Testversion mit Computergegnern** (für die Lehrkraft, eigene Arena, zählt nicht in den Klassenlisten):
+Handy https://eth-krise.klawittersven.workers.dev/arena/?klasse=test · Beamer https://eth-krise.klawittersven.workers.dev/arena/beamer?klasse=test.
+Ablauf wie bei den SuS (Anmeldung, Code-Schloss, Lobby, Runden); eine Person reicht, die Map wird mit Bots („Bot Ada“ …) auf 4 aufgefüllt.
+Die Bots steuert das Handy der Person (`docs/arena/js/bots.js`): grob zielen, nach jedem Einschlag nachbessern.
+Ist die Person zerstört, endet die Runde gleich (Sieg für den Bot mit der meisten Energie). „🔄 Test von vorn“ in der Lobby: neue Anmeldung, Schloss wieder zu.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -75,6 +81,8 @@ Gespeichert werden nur Vorname, Siege und ob das Schloss offen ist – nach 16 S
 | `worker/src/arena.js` | Durable Object `ArenaRaum`: Schloss, Lobby, Maps, Takt (20/s), Siege |
 | `tests/arena.test.mjs` | Simulation mit Bot-Handys und echtem Spielkern: `node tests/arena.test.mjs` |
 | `tests/arena-e2e.mjs` | Browser-Test mit Playwright (Handys + Beamer) |
+| `docs/arena/js/bots.js` | Computergegner der Testversion |
+| `tests/arena-testmodus.test.mjs`, `tests/arena-testmodus-e2e.mjs` | Tests der Testversion |
 
 ## Einmalig einrichten (Cloudflare)
 

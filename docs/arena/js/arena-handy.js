@@ -6,13 +6,15 @@ import { NetzSpiel } from './spiel/netzspiel.js';
 import { Zeichner, ladeBilder, steinTextur } from './spiel/zeichner.js';
 import { KANONE, MAX_LEBENSENERGIE, BILDER_PRO_SEKUNDE, SPIELERFARBEN } from './spiel/regeln.js';
 import { schuetzeVorZoomUndMarkieren } from './iphone.js';
+import { BotLenker } from './bots.js';
 
 schuetzeVorZoomUndMarkieren();
 
 const $ = (id) => document.getElementById(id);
 const FARBNAMEN = ['Rot', 'Grün', 'Blau', 'Gelb', 'Orange', 'Lila', 'Türkis', 'Pink'];
-const KLASSEN = { 1: '3BFP2/1', 2: '3BFP2/2' };
-const SPEICHER = 'eth-arena';
+const KLASSEN = { 1: '3BFP2/1', 2: '3BFP2/2', test: '🧪 Test' };
+const TEST = new URLSearchParams(location.search).get('klasse') === 'test'; // Testversion mit Computergegnern
+const SPEICHER = TEST ? 'eth-arena-test' : 'eth-arena';
 
 const gespeichert = (() => {
   try { return JSON.parse(speicher.lies(SPEICHER) || '{}') || {}; } catch { return {}; }
@@ -23,7 +25,7 @@ const z = {
   id: typeof gespeichert.id === 'string' ? gespeichert.id : neueId().replace(/[^A-Za-z0-9-]/g, ''),
   vorname: gespeichert.vorname || '',
   initial: gespeichert.initial || '',
-  klasse: /^[12]$/.test(urlKlasse || '') ? urlKlasse : (/^[12]$/.test(gespeichert.klasse || '') ? gespeichert.klasse : ''),
+  klasse: TEST ? 'test' : /^[12]$/.test(urlKlasse || '') ? urlKlasse : (/^[12]$/.test(gespeichert.klasse || '') ? gespeichert.klasse : ''),
   code: Array.isArray(gespeichert.code) && gespeichert.code.length === 10 ? gespeichert.code : Array(10).fill(null),
   nr: null,
   name: '',
@@ -37,6 +39,7 @@ const z = {
   rausZeit: 0,
   letzteRunde: '',
   zeichner: null,
+  botLenker: null,
   wachSperre: null,
   eingabeGeplant: false,
   gesperrtBis: 0,
@@ -51,6 +54,13 @@ function merken() {
 // --- Anmeldung -----------------------------------------------------------------------
 
 function start() {
+  if (TEST) {
+    document.body.classList.add('test');
+    $('test-hinweis').hidden = false;
+    $('klassenwahl').hidden = true;
+    $('klassen-titel').hidden = true;
+    $('test-neu').hidden = false;
+  }
   $('feld-vorname').value = z.vorname;
   $('feld-initial').value = z.initial;
   zeigeKlasse();
@@ -172,6 +182,9 @@ function verarbeite(n) {
     case 'ergebnis':
       if (z.netz && n.s === z.netz.id) z.ergebnis = n;
       return;
+    case 'lenker':   // Testversion: dieses Handy steuert jetzt die Computergegner
+      if (z.netz && n.s === z.netz.id && n.nr === z.nr && !z.botLenker) starteBots(z.netz.info);
+      return;
     case 'namensfrage':
       z.verbindung?.beende();
       return zeigeNamensfrage(n.name);
@@ -232,6 +245,7 @@ function zeigeLobby() {
   const zeilen = [];
   if (z.letzteRunde) zeilen.push(z.letzteRunde);
   if (z.countdownZiel !== null) zeilen.push('Gleich startet eine Runde!');
+  else if (TEST) zeilen.push('Gleich geht es gegen die Computergegner weiter.');
   else if (andere === 0) zeilen.push('Sie warten auf eine zweite Person …');
   else zeilen.push(`Mit Ihnen warten ${i.lobby} Personen.`);
   $('lobby-text').textContent = zeilen.join(' ');
@@ -349,10 +363,14 @@ async function starteSpiel(daten) {
     z.netz = new NetzSpiel(daten, {
       steinTextur: textur,
       beiEnde: (e) => sende({ typ: 'ende', s: daten.s, ...e }),
-      nachBild: (spiel) => z.zeichner.nachBild(spiel),
+      nachBild: (spiel) => {
+        z.botLenker?.nachBild(spiel);
+        z.zeichner.nachBild(spiel);
+      },
       lueckeEntdeckt: () => sende({ typ: 'nachholen', s: daten.s }),
     });
   }
+  if (Array.isArray(daten.bots) && daten.bots.length && daten.lenker === z.nr && !z.botLenker) starteBots(daten);
   if (daten.ergebnis) z.ergebnis = { s: daten.s, sieger: daten.ergebnis.sieger, name: daten.spieler.find((p) => p.nr === daten.ergebnis.sieger)?.name };
   z.startZeit = performance.now() + (daten.startInMs || 0);
 
@@ -369,7 +387,14 @@ async function starteSpiel(daten) {
   if (z.info?.partie === daten.s) zeigePhase();
 }
 
+/** Testversion: Computergegner von diesem Handy aus steuern */
+function starteBots(daten) {
+  const menschen = daten.spieler.map((p) => p.nr).filter((nr) => !daten.bots.includes(nr));
+  z.botLenker = new BotLenker(daten.bots, menschen, (e) => sende({ typ: 'e', s: daten.s, w: e.w, k: e.k, bot: e.nr }));
+}
+
 function beendeSpiel() {
+  z.botLenker = null;
   if (z.netz) {
     const spiel = z.netz.spiel;
     const e = z.ergebnis;
@@ -448,7 +473,13 @@ function aktualisiereAnzeige(spiel, jetzt) {
     if (!z.rausZeit) z.rausZeit = jetzt;
     if (!z.rausGemeldet && jetzt - z.rausZeit > 2000) {
       z.rausGemeldet = true;
-      sende({ typ: 'raus', s: z.netz.id });
+      const nachricht = { typ: 'raus', s: z.netz.id };
+      if (TEST) {
+        // Testversion: Die Runde endet ohne Sie – der Bot mit der meisten Energie bekommt den Sieg
+        const bester = spiel.panzer.filter((q) => q.aktiv).sort((a, b) => b.energie - a.energie)[0];
+        if (bester) nachricht.testSieger = bester.nr;
+      }
+      sende(nachricht);
     }
   } else {
     $('spiel-hinweis').hidden = true;
@@ -534,5 +565,11 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('pointerdown', () => z.verbindung && halteWach());
 window.addEventListener('resize', () => z.zeichner?.passeGroesseAn());
+
+// Testversion: noch einmal ganz von vorn (neue Anmeldung, Code-Schloss wieder zu)
+$('test-neu').addEventListener('click', () => {
+  speicher.loesche(SPEICHER);
+  location.reload();
+});
 
 start();

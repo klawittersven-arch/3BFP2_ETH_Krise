@@ -1,0 +1,79 @@
+// Browser-Test der Testversion (Handy gegen Computergegner) mit Playwright; Server im Testprozess.
+//   python3 -m http.server 8787 -d docs &   dann:   NODE_PATH=<playwright> node tests/arena-testmodus-e2e.mjs
+import { register, createRequire } from 'node:module';
+register('./cf-stub.mjs', import.meta.url);
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+const A = await import('../worker/src/arena.js');
+A.OPTIONEN.ende = 25; A.OPTIONEN.suddenDeath = 18;
+const BASIS = process.env.BASIS || 'http://localhost:8787';
+const BILDER = process.env.BILDER || '/tmp/arena-test-e2e';
+const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+let ok = 0, fehler = 0;
+const pruefe = (b, t) => (b ? ok++ : (fehler++, console.log('✗', t)));
+const store = new Map();
+const raum = new A.ArenaRaum({ storage: { get: async (k) => store.get(k), put: async (k, v) => void store.set(k, v), getAlarm: async () => 1, setAlarm: async () => {}, deleteAll: async () => store.clear() }, blockConcurrencyWhile: (f) => f() }, {});
+await raum.geladen;
+raum.test = true;
+async function verbindeArena(page) {
+  await page.routeWebSocket(/\/api\/arena/, (route) => {
+    const hoerer = { message: [], close: [] };
+    let offen = true;
+    const server = {
+      addEventListener: (t, fn) => hoerer[t] && hoerer[t].push(fn),
+      send: (text) => { if (offen) route.send(text); },
+      close: (code, grund) => { if (!offen) return; offen = false; route.close({ code, reason: grund }); hoerer.close.forEach((f) => f()); },
+    };
+    route.onMessage((m) => hoerer.message.forEach((f) => f({ data: String(m) })));
+    route.onClose(() => { if (!offen) return; offen = false; hoerer.close.forEach((f) => f()); });
+    raum.verbinde(server);
+  });
+}
+const browser = await chromium.launch();
+const fehlerLog = [];
+async function seite(opts, url) {
+  const c = await browser.newContext(opts);
+  const p = await c.newPage();
+  await p.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('Test')); });
+  p.on('pageerror', (e) => fehlerLog.push(String(e)));
+  p.on('console', (m) => m.type() === 'error' && fehlerLog.push(m.text()));
+  await verbindeArena(p);
+  await p.goto(BASIS + url);
+  return p;
+}
+const h = await seite({ ...devices['Pixel 7'] }, '/arena/?klasse=test');
+pruefe(await h.isVisible('#test-hinweis') && !(await h.isVisible('#klassenwahl')), 'Testhinweis statt Klassenwahl');
+await h.screenshot({ path: `${BILDER}/1_anmeldung.png` });
+await h.fill('#feld-vorname', 'Sven');
+await h.click('#anmelde-form button[type=submit]');
+await h.waitForSelector('#schloss:not([hidden])');
+const LSG = ['–', 'K', '–', 'V', 'K', '–', '–', 'D', 'G', 'D'];
+for (let i = 0; i < 10; i++) await h.locator('.schloss-zeile').nth(i).locator('button', { hasText: LSG[i] }).first().click();
+await h.click('#schloss-knopf');
+await h.waitForSelector('#lobby:not([hidden])');
+await h.waitForSelector('#lobby-countdown:not([hidden])');
+await h.screenshot({ path: `${BILDER}/2_lobby.png` });
+await h.waitForSelector('#spielansicht:not([hidden])', { timeout: 15000 });
+await h.setViewportSize({ width: 915, height: 412 });
+await warte(9000);
+await h.screenshot({ path: `${BILDER}/3_spiel.png` });
+const p = [...raum.partien.values()][0];
+pruefe(p && p.mitglieder.length === 4 && p.bots.length === 3, 'Map mit 3 Bots');
+pruefe(p && p.verlauf.some(([, e]) => e.some((x) => p.bots.includes(x[0]))), 'Bots schicken Eingaben');
+await h.waitForSelector('#lobby:not([hidden])', { timeout: 45000 });
+await h.setViewportSize({ width: 412, height: 915 });
+await h.screenshot({ path: `${BILDER}/4_lobby_danach.png` });
+pruefe((await h.textContent('#lobby-text')).length > 0, 'Lobby-Text: ' + (await h.textContent('#lobby-text')));
+const b = await seite({ viewport: { width: 1280, height: 720 } }, '/arena/beamer.html?klasse=test');
+await b.waitForSelector('.ab-liste li');
+await b.screenshot({ path: `${BILDER}/5_beamer.png` });
+pruefe((await b.textContent('.ab-liste')).includes('Bot '), 'Beamer zeigt die Bots');
+await h.waitForSelector('#spielansicht:not([hidden])', { timeout: 15000 });
+pruefe(true, 'nächste Runde startet');
+console.log('Siege:', [...raum.spieler.values()].map((s) => s.name + ' ' + s.siege).join(', '));
+console.log('Browser-Fehler:', fehlerLog.length ? fehlerLog.slice(0, 5) : 'keine');
+pruefe(!fehlerLog.length, 'keine Fehler im Browser');
+await browser.close();
+clearInterval(raum.schleife);
+console.log(`${ok} Prüfungen bestanden, ${fehler} fehlgeschlagen`);
+process.exit(fehler ? 1 : 0);

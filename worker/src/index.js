@@ -75,7 +75,7 @@ export default {
       if (weg === '/api/arena') {
         // Cannonhill-Arena: eine Arena je Klasse und Tag (kein Raumcode)
         const klasse = url.searchParams.get('klasse') || '';
-        if (!/^[12]$/.test(klasse)) return new Response('ungültig', { status: 400 });
+        if (!/^([12]|test)$/.test(klasse)) return new Response('ungültig', { status: 400 });  // test = Testversion mit Computergegnern
         if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Hier geht es nur per WebSocket weiter.', { status: 426 });
         return env.ARENA.get(env.ARENA.idFromName('arena-' + klasse + '-' + datumBerlin(Date.now()))).fetch(request);
       }

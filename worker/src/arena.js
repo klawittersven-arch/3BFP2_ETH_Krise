@@ -5,7 +5,10 @@
  *   Eine Runde dauert 60 s (Geschossregen ab 50 s). Wer stirbt, geht zurück in die Lobby; am Ende auch der Gewinner (+1 Sieg).
  *   Beamer: Bestenliste nach Siegen, ⛔ keine Medaille, entfernen, „Spiel beenden“ → Siegerehrung, „Liste leeren“.
  * Der Server rechnet das Spiel nicht selbst (wie KBS-Cannonhill): Er gibt den Takt vor (20/s) und verteilt die Eingaben;
- * jedes Handy einer Map rechnet die Partie bit-genau gleich und meldet das Ergebnis. Spielkern: KBS-Cannonhill (Dirk Plate). */
+ * jedes Handy einer Map rechnet die Partie bit-genau gleich und meldet das Ergebnis. Spielkern: KBS-Cannonhill (Dirk Plate).
+ *
+ * Testversion (klasse=test): eigene Arena mit Computergegnern („Bot …“). Eine Person reicht für eine Runde; die Maps werden
+ * mit Bots auf 4 aufgefüllt. Die Bots steuert das Handy der ersten echten Person der Map („Lenker“, docs/arena/js/bots.js). */
 import { DurableObject } from 'cloudflare:workers';
 
 const TAKT_MS = 50;              // 20 Takte pro Sekunde
@@ -16,6 +19,7 @@ const MAX_JE_MAP = 4;
 const MAX_SPIELER = 60;
 const MAX_EINGABEN_PRO_TAKT = 4;
 const SCHLOSS_PAUSE_MS = 10000;  // nach einem falschen Code 10 s warten (gegen Durchprobieren)
+const BOT_NAMEN = ['Bot Ada', 'Bot Ben', 'Bot Cem', 'Bot Dora', 'Bot Emil', 'Bot Fiona', 'Bot Gül', 'Bot Hugo', 'Bot Ida', 'Bot Jan', 'Bot Kira', 'Bot Leo'];
 export const OPTIONEN = { alleWaffen: false, wind: false, wetter: false, suddenDeath: 50, ende: 60 };
 
 /* Code-Schloss: Buchstaben aus Aufgabe 1 zu den 10 Chat-Nachrichten – großzügig, vertretbare Antworten zählen auch. */
@@ -87,6 +91,7 @@ export class ArenaRaum extends DurableObject {
     if (!d) return;
     this.phase = d.phase === 'beendet' ? 'beendet' : 'offen';
     this.naechsteNr = d.naechsteNr || 1;
+    this.test = !!d.test;
     for (const s of d.spieler || []) this.spieler.set(s.id, { ...s, ws: null, zustand: 'lobby', partie: null, lobbySeit: Date.now(), gesperrtBis: 0 });
   }
   speichernBald() {
@@ -94,14 +99,15 @@ export class ArenaRaum extends DurableObject {
     this.speichernGeplant = true;
     setTimeout(() => {
       this.speichernGeplant = false;
-      const spieler = [...this.spieler.values()].map((s) => ({ id: s.id, nr: s.nr, name: s.name, schloss: s.schloss, siege: s.siege, runden: s.runden, keineMedaille: !!s.keineMedaille }));
-      this.ctx.storage.put('arena', { phase: this.phase, naechsteNr: this.naechsteNr, spieler }).catch(() => {});
+      const spieler = [...this.spieler.values()].map((s) => ({ id: s.id, nr: s.nr, name: s.name, schloss: s.schloss, siege: s.siege, runden: s.runden, keineMedaille: !!s.keineMedaille, bot: !!s.bot }));
+      this.ctx.storage.put('arena', { phase: this.phase, naechsteNr: this.naechsteNr, spieler, test: !!this.test }).catch(() => {});
     }, 500);
   }
 
   async fetch(request) {
     if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
     await this.geladen;
+    if (new URL(request.url).searchParams.get('klasse') === 'test') this.test = true;
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
     this.verbinde(server);
@@ -202,11 +208,17 @@ export class ArenaRaum extends DurableObject {
     const p = typeof n.s === 'string' ? this.partien.get(n.s) : undefined;
     if (!p || !p.mitglieder.includes(s.id)) return;
     switch (n.typ) {
-      case 'e': return this.nimmEingabe(p, s, n);
+      case 'e':
+        if (n.bot !== undefined) return this.nimmBotEingabe(p, s, n);
+        return this.nimmEingabe(p, s, n);
       case 'nachholen': if (s.ws && s.partie === p.id) this.sendeSpiel(s.ws, p); return;
       case 'ende': return this.nimmErgebnis(p, n);
       case 'raus':   // eigener Panzer zerstört → zurück in die Lobby (die Map läuft für die anderen weiter)
-        if (s.partie === p.id) { this.zurLobby(s); this.standBald(); this.planeSchleife(); }
+        if (s.partie === p.id) {
+          // Testversion: Ohne echte Person endet die Map gleich – Sieg für den Bot mit der meisten Energie (meldet das Handy)
+          if (this.test && Number.isInteger(n.testSieger)) p.testSieger = n.testSieger;
+          this.zurLobby(s); this.standBald(); this.planeSchleife();
+        }
         return;
     }
   }
@@ -292,7 +304,7 @@ export class ArenaRaum extends DurableObject {
   matchmaking(jetzt) {
     if (this.phase !== 'offen') { this.countdownBis = null; return; }
     const lobby = this.lobby();
-    if (lobby.length < 2) {
+    if (lobby.length < (this.test ? 1 : 2)) {
       if (this.countdownBis !== null) { this.countdownBis = null; for (const s of lobby) this.sendeZustand(s); }
       return;
     }
@@ -308,8 +320,60 @@ export class ArenaRaum extends DurableObject {
     const ids = lobby.map((s) => s.id);
     const zufall = crypto.getRandomValues(new Uint32Array(ids.length));
     for (let i = ids.length - 1; i > 0; i--) { const j = zufall[i] % (i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-    for (const gruppe of teileMaps(ids)) this.startePartie(gruppe);
+    const gruppen = this.test && ids.length === 1 ? [ids] : teileMaps(ids);
+    for (const gruppe of gruppen) this.startePartie(this.test ? this.mitBots(gruppe) : gruppe);
     this.standBald();
+  }
+
+  /* Testversion: Map mit freien Bots auf 4 auffüllen (Bots werden bei Bedarf angelegt) */
+  mitBots(gruppe) {
+    const frei = [...this.spieler.values()].filter((s) => s.bot && s.zustand === 'lobby');
+    const voll = [...gruppe];
+    while (voll.length < MAX_JE_MAP) {
+      let b = frei.shift();
+      if (!b) {
+        const anzahl = [...this.spieler.values()].filter((x) => x.bot).length;
+        if (anzahl >= BOT_NAMEN.length) break;
+        b = { id: 'bot-' + (anzahl + 1), nr: this.naechsteNr++, name: BOT_NAMEN[anzahl], ws: null, bot: true, schloss: true, siege: 0, runden: 0, zustand: 'lobby', partie: null, lobbySeit: Date.now(), keineMedaille: false, gesperrtBis: 0 };
+        this.spieler.set(b.id, b);
+      }
+      voll.push(b.id);
+    }
+    return voll;
+  }
+
+  /* Testversion: echte Personen, die noch auf dieser Map spielen */
+  menschenAuf(p) {
+    return p.mitglieder.map((id) => this.spieler.get(id)).filter((s) => s && !s.bot && s.ws && s.partie === p.id);
+  }
+
+  /* Testversion: Wer steuert die Bots? Ohne echte Person auf der Map ist die Runde vorbei. */
+  pruefeLenker(p) {
+    const dabei = p.mitglieder.map((id) => this.spieler.get(id)).filter((s) => s && !s.bot && s.partie === p.id);
+    if (!dabei.length) {                                    // alle echten Personen sind raus
+      if (!p.ergebnis && p.testSieger !== undefined) {
+        const bot = p.mitglieder.map((id) => this.spieler.get(id)).find((x) => x && x.bot && x.nr === p.testSieger);
+        if (bot) { bot.siege++; p.ergebnis = { sieger: bot.nr, name: bot.name, grund: 'test' }; this.speichernBald(); }
+      }
+      this.beendePartie(p);
+      return;
+    }
+    const menschen = this.menschenAuf(p);
+    if (!menschen.length) {                                 // nur kurz weg (z. B. Bildschirm aus): 5 s warten
+      p.ohneMenschSeit = p.ohneMenschSeit || Date.now();
+      if (Date.now() - p.ohneMenschSeit > 5000) this.beendePartie(p);
+      return;
+    }
+    p.ohneMenschSeit = 0;
+    if (menschen.some((m) => m.nr === p.lenker)) return;
+    p.lenker = menschen[0].nr;
+    for (const m of menschen) sende(m.ws, { typ: 'lenker', s: p.id, nr: p.lenker });
+  }
+
+  nimmBotEingabe(p, s, n) {
+    if (!this.test || p.lenker !== s.nr) return;
+    const bot = p.mitglieder.map((id) => this.spieler.get(id)).find((b) => b && b.bot && b.nr === n.bot);
+    if (bot) this.nimmEingabe(p, bot, n);
   }
 
   startePartie(mitglieder) {
@@ -320,7 +384,10 @@ export class ArenaRaum extends DurableObject {
       mitglieder, takt: 0, laeuft: true, startZeit: Date.now() + VORLAUF_MS,
       verlauf: [], puffer: [], eingabenImTakt: new Map(),
       ergebnis: null, endeTakt: null, maxTakte: (OPTIONEN.ende + 10) * 20,
+      bots: [], lenker: null,
     };
+    for (const id of mitglieder) { const s = this.spieler.get(id); if (s && s.bot) p.bots.push(s.nr); }
+    if (p.bots.length) { const m = mitglieder.map((id) => this.spieler.get(id)).find((s) => s && !s.bot && s.ws); p.lenker = m ? m.nr : null; }
     this.partien.set(p.id, p);
     for (const id of mitglieder) {
       const s = this.spieler.get(id);
@@ -343,6 +410,7 @@ export class ArenaRaum extends DurableObject {
     let laufend = 0;
     for (const p of this.partien.values()) {
       if (!p.laeuft) continue;
+      if (p.bots.length) { this.pruefeLenker(p); if (!p.laeuft) continue; }
       laufend++;
       if (jetzt < p.startZeit) continue;
       p.takt++;
@@ -356,7 +424,7 @@ export class ArenaRaum extends DurableObject {
     }
     for (const [id, p] of this.partien) if (!p.laeuft) this.partien.delete(id);
     // Schleife anhalten, wenn nichts mehr zu tun ist
-    if (!laufend && this.countdownBis === null && this.lobby().length < 2) { clearInterval(this.schleife); this.schleife = null; }
+    if (!laufend && this.countdownBis === null && this.lobby().length < (this.test ? 1 : 2)) { clearInterval(this.schleife); this.schleife = null; }
   }
 
   beendePartie(p) {
@@ -414,6 +482,7 @@ export class ArenaRaum extends DurableObject {
       startInMs: Math.max(0, p.startZeit - Date.now()),
       verlauf: { bis: p.takt, eingaben: p.verlauf },
       ergebnis: p.ergebnis && { sieger: p.ergebnis.sieger, grund: p.ergebnis.grund },
+      bots: p.bots, lenker: p.lenker,
     });
   }
 
@@ -457,7 +526,7 @@ export class ArenaRaum extends DurableObject {
       startInMs: this.countdownBis === null ? null : Math.max(0, this.countdownBis - Date.now()),
       spieler: [...this.spieler.values()].map((s) => ({
         id: s.id, name: s.name, schloss: s.schloss, siege: s.siege, runden: s.runden,
-        zustand: s.zustand, verbunden: !!s.ws, keineMedaille: !!s.keineMedaille,
+        zustand: s.zustand, verbunden: !!s.ws || !!s.bot, bot: !!s.bot, keineMedaille: !!s.keineMedaille,
         map: s.partie && this.partien.get(s.partie) ? this.partien.get(s.partie).name : null,
       })),
       maps: [...this.partien.values()].filter((p) => p.laeuft).length,
