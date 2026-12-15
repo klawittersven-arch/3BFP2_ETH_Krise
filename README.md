@@ -54,14 +54,24 @@ Ablauf:
 2. **Code-Schloss:** für die 10 Chat-Nachrichten aus Aufgabe 1 je einen Buchstaben antippen (G · D · V · K · –).
    Rückmeldung nur „x von 10 richtig“, nach einem Fehlversuch 10 Sekunden warten. Vertretbare Antworten zählen auch
    (Liste `SCHLOSS` in `worker/src/arena.js`).
-3. **Übung:** Nach dem Schloss kommt „Überraschung! Es gibt heute kein Abschlussquiz! Stattdessen … Artillerie-Spiel …“ und eine Übung ohne Zeitlimit: eine große Zielscheibe treffen
-   (steht wie ein Gegner auf der Karte, schießt nicht zurück; Tipps wie „zu kurz – mehr Kraft“). Erst nach dem Treffer geht es in die Lobby.
-4. **Lobby:** Sobald 2 warten, wird noch 15 Sekunden auf eine 3. und 4. Person gewartet (sind 4 da, nur noch 5 Sekunden) – bis zu 4 Panzer je Map, mehrere Maps gleichzeitig.
+3. **Überraschung:** Nach dem Schloss kommt „Überraschung! Es gibt heute kein Abschlussquiz! Stattdessen … Artillerie-Spiel … Halten Sie Ihr Handy quer“ → **„Los geht's 🎯“**.
+4. **Warteraum mit Zielscheibe (seit 15.12.2026, wie in der KB-I-Arena 3BFP3_KB1_Sterben):** Nach „Los geht's“ ist man **sofort in der Lobby**
+   und schießt auf Zielscheiben (stehen wie ein Gegner auf der Karte, schießen nicht zurück), bis eine Runde startet – dann geht es direkt ins Spiel,
+   und nach jeder Runde wieder an die Zielscheibe. Oben im Steuerpult steht, was passiert („⏳ Warten auf eine zweite Person …“, grün „▶ Start in 12 s · 3 Personen“),
+   unten der Tipp zum letzten Schuss („Etwas zu kurz – ein bisschen mehr Kraft“). Nach einem Treffer kommt eine neue Zielscheibe; zerstört man den eigenen Panzer, ebenfalls.
+   (Vorher musste man erst treffen, um in die Lobby zu kommen: In der KB-I-Arena der 3BFP3/1 blieben so am 15.12.2026 8 von 11 in der Übung hängen.
+   Der Tipp stand außerdem über dem Spielfeld und verdeckte im Hochformat Panzer und Flugbahn.)
+5. **Lobby:** Sobald 2 warten, wird noch 15 Sekunden auf eine 3. und 4. Person gewartet (sind 4 da, nur noch 5 Sekunden) – bis zu 4 Panzer je Map, mehrere Maps gleichzeitig.
    Wer gerade spielt, steigt nicht in laufende Runden ein. Wer **30 Sekunden allein** wartet, spielt gegen den einfachen Computergegner **„CPU“**
-   (vom eigenen Handy gesteuert, nicht in der Bestenliste).
-5. **Runde:** 60 Sekunden, nur Raketen, kein Wind, kein Wetter, alle 3 Sekunden wird automatisch gefeuert; ab 50 Sekunden Geschossregen.
-   Wer zerstört wird, kommt zurück in die Lobby; der Letzte (bzw. wer nach 60 s die meiste Energie hat) bekommt **+1 Sieg** und kommt danach auch zurück.
-6. **Beamer:** Bestenliste nach Siegen (🏆 Platz 1, 🥇🥈🥉 Platz 2–4, 👍 Platz 5; bei Gleichstand gleicher Platz).
+   (vom eigenen Handy gesteuert, nicht in der Bestenliste) – **kommt währenddessen jemand dazu, wird die CPU-Runde abgebrochen** und die beiden spielen gegeneinander.
+6. **Runde:** 60 Sekunden, nur Raketen, kein Wind, kein Wetter, alle 3 Sekunden wird automatisch gefeuert; ab 50 Sekunden Geschossregen.
+   Wer zerstört wird, kommt zurück an die Zielscheibe; der Letzte (bzw. wer nach 60 s die meiste Energie hat) bekommt **+1 Sieg** und kommt danach auch zurück.
+7. **Hochformat:** Die Spielansicht wird um 90° gedreht angezeigt (steht dann quer – Handy nach links kippen), auch auf dem iPhone und mit Drehsperre.
+   Dreht der Browser mit, gilt das normale Querformat. Android (Chrome) dreht im Vollbild selbst ins Querformat; das iPhone erlaubt Webseiten weder Vollbild noch festes Querformat.
+8. **Beamer:** Bestenliste nach Siegen (🏆 Platz 1, 🥇🥈🥉 Platz 2–4, 👍 Platz 5; bei Gleichstand gleicher Platz).
+   Status je Name: 🔒 Schloss · 🎉 liest Überraschung · ⏳ wartet 🎯 (an der Zielscheibe) · 🎮 Map 2 · 🤖 gegen CPU · offline.
+   **„▶ Alle in die Arena (n)“**: alle, die warten, gegen die CPU spielen oder noch die Überraschung lesen, kommen sofort gemeinsam auf Maps
+   (je höchstens 4; allein → gegen die CPU) – z. B. ein paar Minuten vor Stundenende. Laufende Runden laufen weiter, die Automatik bleibt.
    Namen antippen: ⛔ keine Medaille oder entfernen. „🏁 Spiel beenden“ → Siegerehrung (danach „Weiterspielen“ möglich). Menü: Vollbild, QR groß, Liste leeren, andere Klasse.
 
 Gespeichert werden nur Vorname, Siege und ob das Schloss offen ist – nach 16 Stunden wird alles gelöscht.
@@ -70,7 +80,7 @@ Gespeichert werden nur Vorname, Siege und ob das Schloss offen ist – nach 16 S
 Handy https://eth-krise.klawittersven.workers.dev/abschluss/?klasse=test · Beamer https://eth-krise.klawittersven.workers.dev/abschluss/beamer?klasse=test.
 Ablauf wie bei den SuS (Anmeldung, Code-Schloss, Lobby, Runden); eine Person reicht, die Map wird mit Bots („Bot Ada“ …) auf 4 aufgefüllt.
 Die Bots steuert das Handy der Person (`docs/abschluss/js/bots.js`): grob zielen, nach jedem Einschlag nachbessern.
-Ist die Person zerstört, endet die Runde gleich (Sieg für den Bot mit der meisten Energie). „🔄 Test von vorn“ in der Lobby: neue Anmeldung, Schloss wieder zu.
+Ist die Person zerstört, endet die Runde gleich (Sieg für den Bot mit der meisten Energie). „🔄 Test von vorn“ (im Steuerpult an der Zielscheibe): neue Anmeldung, Schloss wieder zu.
 
 ## Aufbau
 

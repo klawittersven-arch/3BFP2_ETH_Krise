@@ -38,10 +38,14 @@ async function verbindeArena(page) {
 }
 
 
-/** Übung wie ein Mensch lösen: Tipps auf dem Bildschirm lesen und Kraft/Winkel nachstellen */
-async function uebungLoesen(p) {
+/** „Los geht's“ auf der Überraschungsseite → Warteraum mit Zielscheibe (sofort in der Lobby) */
+async function los(p) {
   await p.click('#info-knopf');
   await p.waitForSelector('#spielansicht:not([hidden])');
+}
+
+/** Zielscheibe wie ein Mensch treffen: Tipps im Steuerpult lesen und Kraft/Winkel nachstellen */
+async function uebungLoesen(p) {
   let gesehen = 0;
   for (let i = 0; i < 150; i++) {
     await warte(500);
@@ -74,7 +78,8 @@ async function seite(opts, url) {
   // Headless: kein echtes Vollbild (sonst lässt sich die Fenstergröße nicht mehr ändern)
   await p.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('Test')); });
   p.on('pageerror', (e) => fehlerLog.push(String(e)));
-  p.on('console', (m) => m.type() === 'error' && fehlerLog.push(m.text()));
+  // favicon.ico gibt es nicht (Chrome fragt immer danach) – kein Fehler der App
+  p.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && fehlerLog.push(m.text()));
   await verbindeArena(p);
   await p.goto(BASIS + url);
   return p;
@@ -117,12 +122,27 @@ await h1.click('#schloss-knopf');
 await h1.waitForSelector('#info-knopf:not([hidden])');
 pruefe((await h1.textContent('#info-titel')).includes('Überraschung') && (await h1.textContent('#logo')) === 'Krisen-Arena', 'Überraschung nach dem Schloss');
 await h1.screenshot({ path: `${BILDER}/4a_handy_ueberraschung.png` });
+pruefe((await h1.textContent('#info-text')).includes('quer') && (await h1.textContent('#info-knopf')).includes('Los'), 'Überraschung: Handy quer halten, Knopf „Los geht\'s“');
+// „Los geht's“ → sofort in der Lobby; Warteraum mit Zielscheibe (Handy hochkant → Ansicht gedreht)
+await los(h1);
+await warte(500);
+const lena = [...raum.spieler.values()].find((s) => s.name === 'Lena');
+pruefe(lena.tutorial && raum.lobby().includes(lena), 'nach „Los“ sofort in der Lobby (ohne Treffer)');
+pruefe(await h1.isVisible('#warte-leiste') && (await h1.textContent('#warte-text')).includes('zweite Person'), 'Lena wartet allein an der Zielscheibe');
+pruefe(await h1.evaluate(() => !!document.getElementById('uebung-hinweis').closest('.steuerpult')), 'Tipp steht im Steuerpult, nicht über dem Spielfeld');
+const dreh = await h1.evaluate(() => {
+  const r = document.getElementById('spielansicht').getBoundingClientRect();
+  const c = document.getElementById('spiel');
+  return { gedreht: document.body.classList.contains('gedreht'), b: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight, quer: c.clientWidth > c.clientHeight };
+});
+pruefe(dreh.gedreht && dreh.quer && Math.abs(dreh.b - dreh.vw) <= 2 && Math.abs(dreh.h - dreh.vh) <= 2, 'Hochformat: Spielansicht gedreht und bildschirmfüllend: ' + JSON.stringify(dreh));
+await h1.screenshot({ path: `${BILDER}/4_handy_warteraum_hochformat.png` });
 const versuche1 = await uebungLoesen(h1);
-console.log('Lena: Übung nach', versuche1, 'Fehlschüssen geschafft');
-await h1.screenshot({ path: `${BILDER}/4b_handy_uebung_treffer.png` });
-await h1.waitForSelector('#lobby:not([hidden])');
-pruefe((await h1.textContent('#lobby-text')).includes('zweite Person'), 'Lena wartet allein');
-await h1.screenshot({ path: `${BILDER}/4_handy_lobby_allein.png` });
+console.log('Lena: Zielscheibe nach', versuche1, 'Fehlschüssen getroffen');
+await h1.screenshot({ path: `${BILDER}/4b_handy_zielscheibe_treffer.png` });
+await h1.waitForFunction(() => document.getElementById('warte-letzte').textContent.includes('1 Treffer') && document.getElementById('spiel-hinweis').hidden, null, { timeout: 8000 });
+pruefe(true, 'nach dem Treffer: neue Zielscheibe, „1 Treffer“ in der Leiste');
+pruefe((await beamer.textContent('.ab-liste')).includes('wartet') && (await beamer.textContent('.ab-start')).includes('(1)'), 'Beamer: „wartet 🎯“ und „Alle in die Arena (1)“');
 
 // Handy 2: Tom wählt die Klasse selbst
 const h2 = await seite(handy, '/abschluss/');
@@ -133,10 +153,11 @@ await h2.click('#klassenwahl button[data-klasse="2"]');
 await h2.click('#anmelde-form button[type=submit]');
 await h2.waitForSelector('#schloss:not([hidden])');
 await tippeCode(h2, ['–', 'G', '–', 'V', 'D', 'V', '–', 'D', 'V', 'G']);
-await uebungLoesen(h2);
-await h2.waitForSelector('#lobby:not([hidden])');
-await h1.waitForSelector('#lobby-countdown:not([hidden])');
-await h1.screenshot({ path: `${BILDER}/5_handy_lobby_countdown.png` });
+await h2.waitForSelector('#info-knopf:not([hidden])');
+await los(h2);
+await h1.waitForFunction(() => document.getElementById('warte-text').textContent.includes('Start in'));
+pruefe(await h1.evaluate(() => document.getElementById('warte-leiste').classList.contains('gleich')), 'Warte-Leiste zeigt den Countdown (grün)');
+await h1.screenshot({ path: `${BILDER}/5_handy_warteraum_countdown.png` });
 await beamer.waitForFunction(() => document.querySelector('#ab-countdown').textContent.includes('Neue Runde'));
 await beamer.screenshot({ path: `${BILDER}/6_beamer_countdown.png` });
 
@@ -152,10 +173,10 @@ await h3.fill('#feld-initial', 'k');
 await h3.click('#anmelde-form button[type=submit]');
 await h3.waitForSelector('#schloss:not([hidden])');
 
-// Spiel startet bei Lena und Tom
-await h1.waitForSelector('#spielansicht:not([hidden])', { timeout: 12000 });
-await h2.waitForSelector('#spielansicht:not([hidden])', { timeout: 12000 });
-pruefe(true, 'Runde startet automatisch');
+// Spiel startet bei Lena und Tom (direkt aus der Zielscheibe)
+await h1.waitForFunction(() => document.getElementById('partie-name').textContent.startsWith('Map'), null, { timeout: 12000 });
+await h2.waitForFunction(() => document.getElementById('partie-name').textContent.startsWith('Map'), null, { timeout: 12000 });
+pruefe(!(await h1.isVisible('#warte-leiste')) && !(await h1.isVisible('#uebung-hinweis')), 'Runde startet automatisch (ohne Warte-Leiste und Tipp)');
 await h1.setViewportSize({ width: 915, height: 412 });
 await warte(4000);
 pruefe((await h1.textContent('#meine-farbe')).startsWith('Sie sind'), 'Farbe angezeigt');
@@ -164,19 +185,19 @@ await h1.screenshot({ path: `${BILDER}/8_handy_spiel_quer.png` });
 await h2.screenshot({ path: `${BILDER}/9_handy_spiel_hoch.png` });
 await beamer.screenshot({ path: `${BILDER}/10_beamer_spiel.png` });
 
-// Lena K. öffnet das Schloss während der Runde → wartet in der Lobby
+// Lena K. öffnet das Schloss während der Runde → wartet an der Zielscheibe
 await tippeCode(h3, LSG);
-await uebungLoesen(h3);
-await h3.waitForSelector('#lobby:not([hidden])');
-pruefe(/zweite Person|Gleich startet/.test(await h3.textContent('#lobby-text')) && !(await h3.isVisible('#spielansicht')), 'Nachzüglerin wartet (steigt nicht in die laufende Runde ein)');
+await h3.waitForSelector('#info-knopf:not([hidden])');
+await los(h3);
+await warte(600);
+pruefe(/zweite Person|Start in/.test(await h3.textContent('#warte-text')) && (await h3.textContent('#partie-name')) === 'Zielscheibe', 'Nachzüglerin wartet an der Zielscheibe (steigt nicht in die laufende Runde ein)');
 
-// Ende der Runde
-await h1.waitForSelector('#lobby:not([hidden])', { timeout: 40000 });
-await h2.waitForSelector('#lobby:not([hidden]), #spielansicht:not([hidden])');
-const text1 = await h1.textContent('#lobby-text');
-pruefe(/Letzte Runde|Ihr Panzer/.test(text1), 'Lobby zeigt letzte Runde: ' + text1);
+// Ende der Runde → zurück an die Zielscheibe, mit „Letzte Runde …“
+await h1.waitForFunction(() => document.getElementById('partie-name').textContent === 'Zielscheibe', null, { timeout: 40000 });
+const text1 = await h1.textContent('#warte-letzte');
+pruefe(/Letzte Runde|Ihr Panzer|gewonnen/.test(text1), 'nach der Runde zurück an die Zielscheibe: ' + text1);
 await h1.setViewportSize({ width: 412, height: 915 });
-await h1.screenshot({ path: `${BILDER}/11_handy_lobby_nach_runde.png` });
+await h1.screenshot({ path: `${BILDER}/11_handy_warteraum_nach_runde.png` });
 const summe = [...raum.spieler.values()].reduce((a, s) => a + s.siege, 0);
 pruefe(summe >= 1, 'Sieg gezählt');
 await beamer.screenshot({ path: `${BILDER}/12_beamer_bestenliste.png` });

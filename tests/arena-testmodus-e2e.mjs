@@ -30,10 +30,14 @@ async function verbindeArena(page) {
   });
 }
 
-/** Übung wie ein Mensch lösen: Tipps auf dem Bildschirm lesen und Kraft/Winkel nachstellen */
-async function uebungLoesen(p) {
+/** „Los geht's“ auf der Überraschungsseite → Warteraum mit Zielscheibe (sofort in der Lobby) */
+async function los(p) {
   await p.click('#info-knopf');
   await p.waitForSelector('#spielansicht:not([hidden])');
+}
+
+/** Zielscheibe wie ein Mensch treffen: Tipps im Steuerpult lesen und Kraft/Winkel nachstellen */
+async function uebungLoesen(p) {
   let gesehen = 0;
   for (let i = 0; i < 150; i++) {
     await warte(500);
@@ -65,7 +69,8 @@ async function seite(opts, url) {
   const p = await c.newPage();
   await p.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('Test')); });
   p.on('pageerror', (e) => fehlerLog.push(String(e)));
-  p.on('console', (m) => m.type() === 'error' && fehlerLog.push(m.text()));
+  // favicon.ico gibt es nicht (Chrome fragt immer danach) – kein Fehler der App
+  p.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/favicon.ico') && fehlerLog.push(m.text()));
   await verbindeArena(p);
   await p.goto(BASIS + url);
   return p;
@@ -79,28 +84,28 @@ await h.waitForSelector('#schloss:not([hidden])');
 const LSG = ['–', 'K', '–', 'V', 'K', '–', '–', 'D', 'G', 'D'];
 for (let i = 0; i < 10; i++) await h.locator('.schloss-zeile').nth(i).locator('button', { hasText: LSG[i] }).first().click();
 await h.click('#schloss-knopf');
-const fehl = await uebungLoesen(h);
-console.log('Übung nach', fehl, 'Fehlschüssen geschafft');
-await h.waitForSelector('#lobby:not([hidden])');
-await h.waitForSelector('#lobby-countdown:not([hidden])');
-await h.screenshot({ path: `${BILDER}/2_lobby.png` });
-await h.waitForSelector('#spielansicht:not([hidden])', { timeout: 15000 });
+await h.waitForSelector('#info-knopf:not([hidden])');
+await los(h);
+await h.waitForFunction(() => document.getElementById('warte-text').textContent.includes('Start in'));
+pruefe(await h.isVisible('#test-neu-spiel'), 'Warteraum: Countdown und „Test von vorn“ im Steuerpult');
+await h.screenshot({ path: `${BILDER}/2_warteraum.png` });
+await h.waitForFunction(() => document.getElementById('partie-name').textContent.startsWith('Map'), null, { timeout: 15000 });
 await h.setViewportSize({ width: 915, height: 412 });
 await warte(9000);
 await h.screenshot({ path: `${BILDER}/3_spiel.png` });
 const p = [...raum.partien.values()][0];
 pruefe(p && p.mitglieder.length === 4 && p.bots.length === 3, 'Map mit 3 Bots');
 pruefe(p && p.verlauf.some(([, e]) => e.some((x) => p.bots.includes(x[0]))), 'Bots schicken Eingaben');
-await h.waitForSelector('#lobby:not([hidden])', { timeout: 45000 });
+await h.waitForFunction(() => document.getElementById('partie-name').textContent === 'Zielscheibe', null, { timeout: 45000 });
 await h.setViewportSize({ width: 412, height: 915 });
-await h.screenshot({ path: `${BILDER}/4_lobby_danach.png` });
-pruefe((await h.textContent('#lobby-text')).length > 0, 'Lobby-Text: ' + (await h.textContent('#lobby-text')));
+await h.screenshot({ path: `${BILDER}/4_warteraum_danach.png` });
+pruefe((await h.textContent('#warte-letzte')).length > 0, 'Warte-Leiste nach der Runde: ' + (await h.textContent('#warte-letzte')));
 const b = await seite({ viewport: { width: 1280, height: 720 } }, '/abschluss/beamer.html?klasse=test');
 await b.waitForSelector('.ab-liste li');
 await b.screenshot({ path: `${BILDER}/5_beamer.png` });
 pruefe((await b.textContent('.ab-liste')).includes('Bot '), 'Beamer zeigt die Bots');
-await h.waitForSelector('#spielansicht:not([hidden])', { timeout: 15000 });
-pruefe(true, 'nächste Runde startet');
+await h.waitForFunction(() => document.getElementById('partie-name').textContent.startsWith('Map'), null, { timeout: 15000 });
+pruefe(true, 'nächste Runde startet (direkt aus der Zielscheibe)');
 console.log('Siege:', [...raum.spieler.values()].map((s) => s.name + ' ' + s.siege).join(', '));
 console.log('Browser-Fehler:', fehlerLog.length ? fehlerLog.slice(0, 5) : 'keine');
 pruefe(!fehlerLog.length, 'keine Fehler im Browser');
