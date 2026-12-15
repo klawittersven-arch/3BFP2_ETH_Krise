@@ -5,7 +5,7 @@ import { verbinde } from './verbindung.js';
 import { qrcode } from './vendor/qrcode.mjs';
 
 const KLASSEN = { 1: '3BFP2/1', 2: '3BFP2/2', test: 'Testversion' };
-const MEDAILLEN = ['', '🏆', '🥇', '🥈', '🥉', '👍'];
+const MEDAILLEN = ['', '🥇', '🥈', '🥉', '👍'];
 const params = new URLSearchParams(location.search);
 const KLASSE = /^([12]|test)$/.test(params.get('klasse') || '') ? params.get('klasse') : null;
 const buehne = document.getElementById('buehne');
@@ -86,7 +86,7 @@ function rangliste() {
 
 function medaille(s) {
   if (s.keineMedaille) return '⛔';
-  return s.platz && s.platz <= 5 ? MEDAILLEN[s.platz] : '';
+  return (s.platz && MEDAILLEN[s.platz]) || '';
 }
 
 /** Bis jemand das Code-Schloss geöffnet hat, verrät der Beamer nichts vom Spiel (die SuS denken an ein Quiz). */
@@ -226,7 +226,7 @@ function siegerehrung() {
     const leute = gewertet.filter((s) => s.platz === platz);
     if (!leute.length) return null;
     const d = el('div', `stufe ${klasse}`);
-    d.append(el('div', 'emoji', MEDAILLEN[platz]), el('div', 'name', leute.map((s) => s.name).join(', ')), el('div', 'siege', `Platz ${platz} · ${siegeText(leute[0].siege)}`));
+    d.append(el('div', 'emoji', MEDAILLEN[platz] || ''), el('div', 'name', leute.map((s) => s.name).join(', ')), el('div', 'siege', `Platz ${platz} · ${siegeText(leute[0].siege)}`));
     for (const s of leute) d.addEventListener('click', (e) => { e.stopPropagation(); zeigePersonenmenue(s, d); });
     return d;
   };

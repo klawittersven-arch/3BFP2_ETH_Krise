@@ -24,7 +24,7 @@ Reihenfolge zufällig, 3 Herzen; ohne Herzen 15 Sekunden Lesepause, dann beginnt
 - Kein Raum, kein Start: Die Beamer-Seite der Klasse öffnen – die Liste gilt für **heute** und entsteht von selbst, sobald sich das erste Handy anmeldet. Ohne `?klasse=` fragt die Seite nach der Klasse.
 - Der QR-Code am Beamer wählt die Klasse auf dem Handy schon vor.
 - Liste: wer angemeldet ist, Stand (z. B. 12/14 ❤️❤️), Lesepause, fertig.
-- Medaillen nach Reihenfolge des Fertigwerdens: 🏆 Platz 1, 🥇🥈🥉 Platz 2–4, 👍 Platz 5, danach keine.
+- Medaillen nach Reihenfolge des Fertigwerdens: 🥇🥈🥉 Platz 1–3, 👍 Platz 4, danach keine.
 - Auf einen Namen tippen: **⛔ Keine Medaille** oder **Entfernen**.
 - Menü ☰: **Liste leeren** (z. B. nach einem Probedurchlauf), **Andere Klasse**, QR-Code groß, Vollbild.
 - „Häufige Fehler“: die fünf Aufgaben mit den meisten Fehlern – für die Besprechung.
@@ -68,7 +68,7 @@ Ablauf:
    Wer zerstört wird, kommt zurück an die Zielscheibe; der Letzte (bzw. wer nach 60 s die meiste Energie hat) bekommt **+1 Sieg** und kommt danach auch zurück.
 7. **Hochformat:** Die Spielansicht wird um 90° gedreht angezeigt (steht dann quer – Handy nach links kippen), auch auf dem iPhone und mit Drehsperre.
    Dreht der Browser mit, gilt das normale Querformat. Android (Chrome) dreht im Vollbild selbst ins Querformat; das iPhone erlaubt Webseiten weder Vollbild noch festes Querformat.
-8. **Beamer:** Bestenliste nach Siegen (🏆 Platz 1, 🥇🥈🥉 Platz 2–4, 👍 Platz 5; bei Gleichstand gleicher Platz).
+8. **Beamer:** Bestenliste nach Siegen (🥇🥈🥉 Platz 1–3, 👍 Platz 4; bei Gleichstand gleicher Platz).
    Status je Name: 🔒 Schloss · 🎉 liest Überraschung · ⏳ wartet 🎯 (an der Zielscheibe) · 🎮 Map 2 · 🤖 gegen CPU · offline.
    **„▶ Alle in die Arena (n)“**: alle, die warten, gegen die CPU spielen oder noch die Überraschung lesen, kommen sofort gemeinsam auf Maps
    (je höchstens 4; allein → gegen die CPU) – z. B. ein paar Minuten vor Stundenende. Laufende Runden laufen weiter, die Automatik bleibt.

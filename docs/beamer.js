@@ -89,7 +89,7 @@ function qr(groesse) {
 }
 
 /* ---------- Personen: Medaillen nach Reihenfolge des Fertigwerdens ---------- */
-const PLATZ = ['🏆', '🥇', '🥈', '🥉', '👍'];
+const PLATZ = ['🥇', '🥈', '🥉', '👍'];   // Platz 1–3 Gold/Silber/Bronze, Platz 4 Daumen hoch, danach keins
 export function platzEmojis(personen) {
   const fertig = personen.filter((p) => p.eth && p.eth.status === 'fertig' && !p.keineMedaille).sort((a, c) => a.eth.fertigUm - c.eth.fertigUm);
   const m = {};
